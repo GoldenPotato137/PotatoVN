@@ -758,6 +758,45 @@ public class GalgameCollectionServiceTest : ServiceTestBase
 
     #region 数据导出
 
+    // 验证图片选项关闭时，导出副本会清除对应图片路径（横幅图尤其可能很大）
+    [Test]
+    public async Task ExportAsync_WithGameImagesDisabled_ClearsImagePaths()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        string cover = Path.Combine(TestDir, "cover.png");
+        string banner = Path.Combine(TestDir, "banner.png");
+        await File.WriteAllBytesAsync(cover, [1, 2, 3]);
+        await File.WriteAllBytesAsync(banner, [1, 2, 3]);
+        Galgame game = CreateGame("图片导出测试");
+        game.ImagePath.ForceSet(cover);
+        game.HeaderImagePath.ForceSet(banner);
+        game.Characters.Add(new GalgameCharacter
+        {
+            Name = "角色",
+            ImagePath = cover,
+            PreviewImagePath = banner,
+        });
+        await service.AddVirtualGalgameAsync(game);
+
+        await service.ExportAsync(null, new ExportSettings
+        {
+            ExportGameCoverImages = false,
+            ExportGameBannerImages = false,
+            ExportCharacterImages = false,
+        });
+
+        var exported = (ObservableCollection<Galgame>)Settings.Exported[KeyValues.Galgames];
+        Galgame exportedGame = exported.Single();
+        GalgameCharacter exportedCharacter = exportedGame.Characters.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(exportedGame.ImagePath.Value, Is.EqualTo(Galgame.DefaultImagePath));
+            Assert.That(exportedGame.HeaderImagePath.Value, Is.Null);
+            Assert.That(exportedCharacter.ImagePath, Is.EqualTo(Galgame.DefaultCharacterImagePath));
+            Assert.That(exportedCharacter.PreviewImagePath, Is.EqualTo(Galgame.DefaultCharacterImagePath));
+        });
+    }
+
     // 验证导出：列表中的游戏以深克隆副本形式写入导出数据，进度回调逐游戏推进
     [Test]
     public async Task ExportAsync_ExportsDeepClonedGamesWithProgress()

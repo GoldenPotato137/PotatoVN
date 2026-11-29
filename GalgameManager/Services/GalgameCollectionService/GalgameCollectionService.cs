@@ -338,21 +338,34 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         return result;
     }
 
-    public async Task ExportAsync(Action<string, int, int>? progress)
+    public async Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null)
     {
+        settings ??= new ExportSettings();
         ObservableCollection<Galgame> tmp = new(_galgames.Select(g => g.DeepClone()));
         for(var i = 0; i < tmp.Count; i++)
         {
             Galgame game = tmp[i];
             progress?.Invoke("GalgameCollectionService_Export_Progress".GetLocalized(game.Name.Value ?? string.Empty),
                 i + 1, tmp.Count);
-            if (Utils.IsImageValid(game.ImagePath.Value))
+            if (!settings.ExportGameCoverImages)
+                game.ImagePath.ForceSet(Galgame.DefaultImagePath);
+            else if (Utils.IsImageValid(game.ImagePath.Value))
                 game.ImagePath.ForceSet(await LocalSettingsService.AddImageToExportAsync(game.ImagePath.Value) ??
                                         Galgame.DefaultImagePath);
-            if (Utils.IsImageValid(game.HeaderImagePath.Value))
+
+            if (!settings.ExportGameBannerImages)
+                game.HeaderImagePath.ForceSet(null);
+            else if (Utils.IsImageValid(game.HeaderImagePath.Value))
                 game.HeaderImagePath.ForceSet(await LocalSettingsService.AddImageToExportAsync(game.HeaderImagePath.Value));
+
             foreach (GalgameCharacter character in game.Characters)
             {
+                if (!settings.ExportCharacterImages)
+                {
+                    character.ImagePath = Galgame.DefaultCharacterImagePath;
+                    character.PreviewImagePath = Galgame.DefaultCharacterImagePath;
+                    continue;
+                }
                 if (Utils.IsImageValid(character.ImagePath))
                     character.ImagePath = await LocalSettingsService.AddImageToExportAsync(character.ImagePath) ??
                                           Galgame.DefaultCharacterImagePath;

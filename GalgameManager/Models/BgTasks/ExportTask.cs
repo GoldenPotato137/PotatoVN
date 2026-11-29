@@ -30,26 +30,40 @@ public class ExportTask (string targetPath) : BgTaskBase
         {
             await (await _settingService.GetTmpExportFolder()).DeleteAsync(); // 防止某些情况下临时文件夹未被删除
             StorageFolder tmp = await _settingService.GetTmpExportFolder();
-            
+
+            // 每次任务执行时读取，确保手动导出、自动导出与设置页中的最新选择保持一致
+            ExportSettings settings = await _settingService.ReadSettingAsync<ExportSettings>(KeyValues.ExportSettings)
+                                      ?? new ExportSettings();
+            if (!settings.HasExportableData)
+                throw new InvalidOperationException("ExportTask_NoData".GetLocalized());
+
             // 导出游戏信息
-            await _gameService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); });
+            if (settings.ExportGames)
+                await _gameService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); }, settings);
             // 导出游戏库
-            await _sourceService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); });
+            if (settings.ExportGalgameSources)
+                await _sourceService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); }, settings);
             // 导出分类（组）
-            await _categoryService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); });
+            if (settings.ExportCategories)
+                await _categoryService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); }, settings);
             // 导出staff库
-            await _staffService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); });
+            if (settings.ExportStaff)
+                await _staffService.ExportAsync((msg, current, total) => { ChangeProgress(current, total, msg); }, settings);
             // 导出数据状态
             LocalSettingStatus status = await _settingService
                 .ReadSettingAsync<LocalSettingStatus>(KeyValues.DataStatus, true) ?? new();
             status = status.Clone(); // 防止修改原数据
-            status.SetToExport();
+            status.SetToExport(settings);
             await _settingService.AddToExportAsync(KeyValues.DataStatus, status);
-            // 导出主页设置
-            await _settingService.AddToExportDirectlyAsync(KeyValues.MultiStreamPageList);
-            // 导出游戏列表页/库页设置（排序等）与背景图
-            await ExportPageSettingsAsync(await ExportCustomBackgroundAsync());
-            
+            if (settings.ExportPageSettings)
+            {
+                // 导出主页设置
+                await _settingService.AddToExportDirectlyAsync(KeyValues.MultiStreamPageList);
+                // 导出游戏列表页/库页设置（排序等）与背景图
+                await ExportPageSettingsAsync(settings.ExportCustomBackgroundImage &&
+                                               await ExportCustomBackgroundAsync());
+            }
+
             await _fileService.WaitForWriteFinishAsync();
 
             // 压缩

@@ -426,8 +426,9 @@ public class CategoryService : ICategoryService
         }); //防止阻塞UI线程
     }
 
-    public async Task ExportAsync(Action<string, int, int>? progress)
+    public async Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null)
     {
+        settings ??= new ExportSettings();
         ObservableCollection<CategoryGroup> tmp = new(_categoryGroups.Select(g => g.Clone()));
         var sum = tmp.Sum(group => group.Categories.Count);
         var current = 0;
@@ -436,6 +437,11 @@ public class CategoryService : ICategoryService
         {
             progress?.Invoke(ResourceExtensions.GetLocalized("CategoryService_Export_Progress", category.Name),
                 current++, sum);
+            if (!settings.ExportCategoryImages)
+            {
+                category.ImagePath = string.Empty;
+                continue;
+            }
             if (await _localSettings.AddImageToExportAsync(category.ImagePath) is { } path)
                 category.ImagePath = path;
         }

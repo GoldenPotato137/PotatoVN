@@ -758,11 +758,18 @@
                             </control:Panel>
                             <!-- 导出数据 -->
                             <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Other_Export">
-                                    <Button x:Uid="SettingsPage_Other_Export_Button"
-                                            MinWidth="{StaticResource ButtonMinWidth}"
-                                            Command="{x:Bind ViewModel.ExportDataCommand}"/>
-                                </control:Setting>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <control:Setting x:Uid="SettingsPage_Other_Export">
+                                        <Button x:Uid="SettingsPage_Other_Export_Button"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.ExportDataCommand}"/>
+                                    </control:Setting>
+                                    <control:Setting x:Uid="SettingsPage_Other_Export_Settings">
+                                        <Button x:Uid="SettingsPage_Other_Export_Settings_Button"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.ConfigureExportSettingsCommand}"/>
+                                    </control:Setting>
+                                </StackPanel>
                             </control:Panel>
                             <!-- 自动导出数据 -->
                             <control:Panel>

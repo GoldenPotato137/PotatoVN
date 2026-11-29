@@ -1,0 +1,68 @@
+<ContentDialog
+    x:Class="GalgameManager.Views.Dialog.ExportSettingsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    x:Uid="ExportSettingsDialog"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    Style="{ThemeResource DefaultContentDialogStyle}"
+    mc:Ignorable="d">
+
+    <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16">
+            <TextBlock x:Uid="ExportSettingsDialog_Description"
+                       Style="{ThemeResource DescriptionTextStyle}"
+                       TextWrapping="Wrap"/>
+
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="ExportSettingsDialog_DataHeader"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                <CheckBox x:Name="GamesCheckBox"
+                          x:Uid="ExportSettingsDialog_GamesCheckBox"
+                          Click="OnSelectionChanged"/>
+                <CheckBox x:Name="GalgameSourcesCheckBox"
+                          x:Uid="ExportSettingsDialog_GalgameSourcesCheckBox"
+                          Click="OnSelectionChanged"/>
+                <CheckBox x:Name="CategoriesCheckBox"
+                          x:Uid="ExportSettingsDialog_CategoriesCheckBox"
+                          Click="OnSelectionChanged"/>
+                <CheckBox x:Name="StaffCheckBox"
+                          x:Uid="ExportSettingsDialog_StaffCheckBox"
+                          Click="OnSelectionChanged"/>
+                <CheckBox x:Name="PageSettingsCheckBox"
+                          x:Uid="ExportSettingsDialog_PageSettingsCheckBox"
+                          Click="OnSelectionChanged"/>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="ExportSettingsDialog_ImagesHeader"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                <TextBlock x:Uid="ExportSettingsDialog_ImagesDescription"
+                           Style="{ThemeResource DescriptionTextStyle}"
+                           TextWrapping="Wrap"/>
+                <CheckBox x:Name="GameCoverImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_GameCoverImagesCheckBox"/>
+                <CheckBox x:Name="GameBannerImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_GameBannerImagesCheckBox"/>
+                <CheckBox x:Name="CharacterImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_CharacterImagesCheckBox"/>
+                <CheckBox x:Name="StaffImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_StaffImagesCheckBox"/>
+                <CheckBox x:Name="GalgameSourceImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_GalgameSourceImagesCheckBox"/>
+                <CheckBox x:Name="CategoryImagesCheckBox"
+                          x:Uid="ExportSettingsDialog_CategoryImagesCheckBox"/>
+                <CheckBox x:Name="CustomBackgroundImageCheckBox"
+                          x:Uid="ExportSettingsDialog_CustomBackgroundImageCheckBox"/>
+            </StackPanel>
+
+            <TextBlock x:Name="NoDataHintTextBlock"
+                       x:Uid="ExportSettingsDialog_NoDataHint"
+                       Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                       Style="{ThemeResource DescriptionTextStyle}"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed"/>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

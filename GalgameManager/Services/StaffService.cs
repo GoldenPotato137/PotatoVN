@@ -150,14 +150,17 @@ public class StaffService : IStaffService
         if (sync) OnStaffDeleted?.Invoke(staff);
     }
 
-    public Task ExportAsync(Action<string, int, int>? progress)
+    public Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null)
     {
+        settings ??= new ExportSettings();
         return Task.Run(async () =>
         {
             List<Staff> toExport = _dbSet.Include(x => x.Games).FindAll().ToList();
             foreach (Staff staff in toExport)
             {
-                staff.ImagePath = await _settingsService.AddImageToExportAsync(staff.ImagePath);
+                staff.ImagePath = settings.ExportStaffImages
+                    ? await _settingsService.AddImageToExportAsync(staff.ImagePath)
+                    : null;
                 progress?.Invoke("StaffService_Export".GetLocalized(staff.Name ?? string.Empty),
                     toExport.IndexOf(staff), toExport.Count);
             }

@@ -2170,7 +2170,7 @@
     <value>データのエクスポート</value>
   </data>
   <data name="SettingsPage_Other_Export.Description" xml:space="preserve">
-    <value>すべてのゲーム、ゲームライブラリ、カテゴリなどの情報をエクスポート</value>
+    <value>ゲーム、ライブラリ、カテゴリ、スタッフなどのデータをエクスポートします</value>
   </data>
   <data name="SettingsPage_Other_Export_Button.Content" xml:space="preserve">
     <value>エクスポート場所の選択</value>
@@ -4286,5 +4286,80 @@
   </data>
   <data name="GetStorePluginTask_Fetched" xml:space="preserve">
     <value>{0}個のプラグインを取得しました</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Title" xml:space="preserve">
+    <value>エクスポート内容</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Description" xml:space="preserve">
+    <value>手動エクスポートと自動エクスポートに含めるデータと画像を選択します</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Button.Content" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Fail" xml:space="preserve">
+    <value>エクスポート設定の保存に失敗しました</value>
+  </data>
+  <data name="ExportSettingsDialog.Title" xml:space="preserve">
+    <value>エクスポート内容の設定</value>
+  </data>
+  <data name="ExportSettingsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="ExportSettingsDialog.SecondaryButtonText" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ExportSettingsDialog_Description.Text" xml:space="preserve">
+    <value>この設定は手動エクスポートと自動エクスポートの両方に適用されます。</value>
+  </data>
+  <data name="ExportSettingsDialog_DataHeader.Text" xml:space="preserve">
+    <value>データ</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesHeader.Text" xml:space="preserve">
+    <value>画像</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesDescription.Text" xml:space="preserve">
+    <value>画像は、対応するデータ項目が選択されている場合にのみ含まれます。</value>
+  </data>
+  <data name="ExportSettingsDialog_GamesCheckBox.Content" xml:space="preserve">
+    <value>ゲームとキャラクター</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourcesCheckBox.Content" xml:space="preserve">
+    <value>ゲームライブラリ</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoriesCheckBox.Content" xml:space="preserve">
+    <value>カテゴリ</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffCheckBox.Content" xml:space="preserve">
+    <value>スタッフ</value>
+  </data>
+  <data name="ExportSettingsDialog_PageSettingsCheckBox.Content" xml:space="preserve">
+    <value>ホーム画面とページ設定</value>
+  </data>
+  <data name="ExportSettingsDialog_GameCoverImagesCheckBox.Content" xml:space="preserve">
+    <value>ゲームカバー画像</value>
+  </data>
+  <data name="ExportSettingsDialog_GameBannerImagesCheckBox.Content" xml:space="preserve">
+    <value>ゲームバナー画像（ファイルサイズ大）</value>
+  </data>
+  <data name="ExportSettingsDialog_CharacterImagesCheckBox.Content" xml:space="preserve">
+    <value>キャラクター画像</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffImagesCheckBox.Content" xml:space="preserve">
+    <value>スタッフ画像</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourceImagesCheckBox.Content" xml:space="preserve">
+    <value>ゲームライブラリ画像</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoryImagesCheckBox.Content" xml:space="preserve">
+    <value>カテゴリ画像</value>
+  </data>
+  <data name="ExportSettingsDialog_CustomBackgroundImageCheckBox.Content" xml:space="preserve">
+    <value>カスタム背景画像</value>
+  </data>
+  <data name="ExportSettingsDialog_NoDataHint.Text" xml:space="preserve">
+    <value>エクスポートするデータを1つ以上選択してください。</value>
+  </data>
+  <data name="ExportTask_NoData" xml:space="preserve">
+    <value>エクスポートするデータが選択されていません。エクスポート内容の設定で少なくとも1つのデータ項目を有効にしてください。</value>
   </data>
 </root>

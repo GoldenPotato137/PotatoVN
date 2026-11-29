@@ -117,5 +117,5 @@ public interface ICategoryService
     /// 导出数据
     /// </summary>
     /// <returns></returns>
-    Task ExportAsync(Action<string, int, int>? progress);
+    Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null);
 }

@@ -2169,7 +2169,7 @@ If play time can record correctly, just cancel this popup.
     <value>Export data</value>
   </data>
   <data name="SettingsPage_Other_Export.Description" xml:space="preserve">
-    <value>Export all games, libraries, categories, and other information</value>
+    <value>Export games, libraries, categories, staff, and other information</value>
   </data>
   <data name="SettingsPage_Other_Export_Button.Content" xml:space="preserve">
     <value>Select export location</value>
@@ -4357,5 +4357,80 @@ Open the log folder now?</value>
   </data>
   <data name="GetStorePluginTask_Fetched" xml:space="preserve">
     <value>Fetched {0} plugin(s)</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Title" xml:space="preserve">
+    <value>Export content</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Description" xml:space="preserve">
+    <value>Choose which data and images are included in manual and automatic exports</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Button.Content" xml:space="preserve">
+    <value>Configure</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Fail" xml:space="preserve">
+    <value>Failed to save export settings</value>
+  </data>
+  <data name="ExportSettingsDialog.Title" xml:space="preserve">
+    <value>Export Content Settings</value>
+  </data>
+  <data name="ExportSettingsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="ExportSettingsDialog.SecondaryButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ExportSettingsDialog_Description.Text" xml:space="preserve">
+    <value>These settings apply to both manual and automatic exports.</value>
+  </data>
+  <data name="ExportSettingsDialog_DataHeader.Text" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesHeader.Text" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesDescription.Text" xml:space="preserve">
+    <value>Images are included only when their corresponding data type is selected.</value>
+  </data>
+  <data name="ExportSettingsDialog_GamesCheckBox.Content" xml:space="preserve">
+    <value>Games and characters</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourcesCheckBox.Content" xml:space="preserve">
+    <value>Game libraries</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoriesCheckBox.Content" xml:space="preserve">
+    <value>Categories</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffCheckBox.Content" xml:space="preserve">
+    <value>Staff</value>
+  </data>
+  <data name="ExportSettingsDialog_PageSettingsCheckBox.Content" xml:space="preserve">
+    <value>Home page and page settings</value>
+  </data>
+  <data name="ExportSettingsDialog_GameCoverImagesCheckBox.Content" xml:space="preserve">
+    <value>Game cover images</value>
+  </data>
+  <data name="ExportSettingsDialog_GameBannerImagesCheckBox.Content" xml:space="preserve">
+    <value>Game banner images (larger files)</value>
+  </data>
+  <data name="ExportSettingsDialog_CharacterImagesCheckBox.Content" xml:space="preserve">
+    <value>Character images</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffImagesCheckBox.Content" xml:space="preserve">
+    <value>Staff images</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourceImagesCheckBox.Content" xml:space="preserve">
+    <value>Game library images</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoryImagesCheckBox.Content" xml:space="preserve">
+    <value>Category images</value>
+  </data>
+  <data name="ExportSettingsDialog_CustomBackgroundImageCheckBox.Content" xml:space="preserve">
+    <value>Custom background image</value>
+  </data>
+  <data name="ExportSettingsDialog_NoDataHint.Text" xml:space="preserve">
+    <value>Select at least one data type to export.</value>
+  </data>
+  <data name="ExportTask_NoData" xml:space="preserve">
+    <value>No export data is selected. Enable at least one data type in Export Content Settings.</value>
   </data>
 </root>

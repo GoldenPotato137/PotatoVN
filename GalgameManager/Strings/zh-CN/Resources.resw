@@ -2312,7 +2312,7 @@
     <value>导出数据</value>
   </data>
   <data name="SettingsPage_Other_Export.Description" xml:space="preserve">
-    <value>导出所有的游戏、游戏库、分类等信息</value>
+    <value>导出游戏、游戏库、分类、Staff 等数据</value>
   </data>
   <data name="SettingsPage_Other_Export_Button.Content" xml:space="preserve">
     <value>选择导出位置</value>
@@ -5158,5 +5158,80 @@
   </data>
   <data name="GetStorePluginTask_Fetched" xml:space="preserve">
     <value>已获取{0}个插件</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Title" xml:space="preserve">
+    <value>导出内容</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings.Description" xml:space="preserve">
+    <value>选择手动导出和自动导出包含的数据与图片</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Button.Content" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="SettingsPage_Other_Export_Settings_Fail" xml:space="preserve">
+    <value>保存导出设置失败</value>
+  </data>
+  <data name="ExportSettingsDialog.Title" xml:space="preserve">
+    <value>导出内容设置</value>
+  </data>
+  <data name="ExportSettingsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="ExportSettingsDialog.SecondaryButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="ExportSettingsDialog_Description.Text" xml:space="preserve">
+    <value>此设置对手动导出和自动导出均生效。</value>
+  </data>
+  <data name="ExportSettingsDialog_DataHeader.Text" xml:space="preserve">
+    <value>数据</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesHeader.Text" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="ExportSettingsDialog_ImagesDescription.Text" xml:space="preserve">
+    <value>仅当启用对应的数据项时，才会导出相关图片。</value>
+  </data>
+  <data name="ExportSettingsDialog_GamesCheckBox.Content" xml:space="preserve">
+    <value>游戏与角色数据</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourcesCheckBox.Content" xml:space="preserve">
+    <value>游戏库数据</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoriesCheckBox.Content" xml:space="preserve">
+    <value>分类数据</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffCheckBox.Content" xml:space="preserve">
+    <value>Staff 数据</value>
+  </data>
+  <data name="ExportSettingsDialog_PageSettingsCheckBox.Content" xml:space="preserve">
+    <value>主页与页面设置</value>
+  </data>
+  <data name="ExportSettingsDialog_GameCoverImagesCheckBox.Content" xml:space="preserve">
+    <value>游戏封面图</value>
+  </data>
+  <data name="ExportSettingsDialog_GameBannerImagesCheckBox.Content" xml:space="preserve">
+    <value>游戏横幅图（banner，文件较大）</value>
+  </data>
+  <data name="ExportSettingsDialog_CharacterImagesCheckBox.Content" xml:space="preserve">
+    <value>角色图片</value>
+  </data>
+  <data name="ExportSettingsDialog_StaffImagesCheckBox.Content" xml:space="preserve">
+    <value>Staff 图片</value>
+  </data>
+  <data name="ExportSettingsDialog_GalgameSourceImagesCheckBox.Content" xml:space="preserve">
+    <value>游戏库图片</value>
+  </data>
+  <data name="ExportSettingsDialog_CategoryImagesCheckBox.Content" xml:space="preserve">
+    <value>分类图片</value>
+  </data>
+  <data name="ExportSettingsDialog_CustomBackgroundImageCheckBox.Content" xml:space="preserve">
+    <value>自定义背景图</value>
+  </data>
+  <data name="ExportSettingsDialog_NoDataHint.Text" xml:space="preserve">
+    <value>请至少选择一项要导出的数据。</value>
+  </data>
+  <data name="ExportTask_NoData" xml:space="preserve">
+    <value>未选择任何导出数据，请在导出内容设置中至少启用一项数据。</value>
   </data>
 </root>

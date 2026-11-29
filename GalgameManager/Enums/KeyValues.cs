@@ -32,6 +32,7 @@ public static class KeyValues
     public const string AutoExportPath = "autoExportPath"; //string, 导出路径
     public const string LastExportTime = "lastExportTime"; //DateTime, 上次导出时间
     public const string MaxBackupNumber = "maxBackupNumber"; //int, 最多保存备份数目
+    public const string ExportSettings = "exportSettings"; //ExportSettings, 手动导出与自动导出的内容设置
 
     //账户相关
     public const string BangumiAccount = "bangumiAccount"; //BgmAccount?, Bangumi账户, 若为null则未登录
