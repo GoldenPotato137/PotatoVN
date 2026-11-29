@@ -4440,12 +4440,6 @@
   <data name="GetStorePluginTask_Title" xml:space="preserve">
     <value>获取插件列表任务</value>
   </data>
-  <data name="GetStorePluginTask_ProgressTitle" xml:space="preserve">
-    <value>正在获取{0}个插件信息</value>
-  </data>
-  <data name="GetStorePluginTask_ProgressWaitingMsg" xml:space="preserve">
-    <value>还有{0}个插件等待获取信息中</value>
-  </data>
   <data name="StorePluginDialog_DownloadLatest" xml:space="preserve">
     <value>安装最新版本</value>
   </data>
@@ -5152,5 +5146,17 @@
   </data>
   <data name="DownloadScopeDialog_Note.Text" xml:space="preserve">
     <value>注意：同时下载大量制作人或角色详情可能会导致API堵塞，这会导致需要更长时间才能完成下载</value>
+  </data>
+  <data name="InstallStorePluginTask_PluginRemoved" xml:space="preserve">
+    <value>插件{0}已从商店下架，无法下载</value>
+  </data>
+  <data name="InstallStorePluginTask_HashMismatch" xml:space="preserve">
+    <value>插件{0}下载的文件校验失败，请重试</value>
+  </data>
+  <data name="GetStorePluginTask_Fetching" xml:space="preserve">
+    <value>正在从插件市场获取插件列表</value>
+  </data>
+  <data name="GetStorePluginTask_Fetched" xml:space="preserve">
+    <value>已获取{0}个插件</value>
   </data>
 </root>

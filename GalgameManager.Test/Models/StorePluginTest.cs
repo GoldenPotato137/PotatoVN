@@ -1,3 +1,5 @@
+using GalgameManager.Enums;
+using GalgameManager.Helpers.API.Market;
 using GalgameManager.Models;
 using Newtonsoft.Json;
 
@@ -60,20 +62,106 @@ public class StorePluginTest
     }
 
     [Test]
-    public void Downloads_SumsAllVersions()
+    public void Create_FromMarketPlugin_MapsFields()
     {
-        StorePlugin plugin = CreatePlugin("2.0", "1.1", "1.0");
-        plugin.Versions[0].Downloads = 100;
-        plugin.Versions[1].Downloads = 20;
-        plugin.Versions[2].Downloads = 3;
+        Guid id = Guid.NewGuid();
+        DateTime released = new(2026, 8, 2, 17, 22, 36, DateTimeKind.Utc);
+        MarketPlugin market = new()
+        {
+            Id = id,
+            Name = "游戏库增强",
+            DescriptionShort = "short",
+            DescriptionDetailed = "detailed",
+            IconUrl = "https://example.com/icon.png",
+            Developer = "dev",
+            DeveloperUrl = "https://example.com/dev",
+            ProjectUrl = "https://example.com/project",
+            Types = (int)(PluginType.View | PluginType.Utility),
+            // 总下载量含被隐藏的版本，比各个可见版本加起来大
+            Downloads = 1000,
+            LatestVersion = new MarketPluginVersion { Version = new Version(1, 1), ReleasedAt = released },
+            Versions =
+            [
+                new MarketPluginVersion
+                {
+                    Version = new Version(1, 1), ReleasedAt = released, Downloads = 30, Sha256 = "abc",
+                    DownloadUrl = "https://example.com/1.1",
+                },
+                new MarketPluginVersion { Version = new Version(1, 0), Downloads = 20 },
+            ],
+        };
 
-        Assert.That(plugin.Downloads, Is.EqualTo(123));
+        StorePlugin plugin = StorePlugin.Create(market);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugin.Id, Is.EqualTo(id));
+            Assert.That(plugin.Name, Is.EqualTo("游戏库增强"));
+            Assert.That(plugin.DescriptionShort, Is.EqualTo("short"));
+            Assert.That(plugin.DescriptionDetailed, Is.EqualTo("detailed"));
+            Assert.That(plugin.LogoUrl, Is.EqualTo("https://example.com/icon.png"));
+            Assert.That(plugin.Developer, Is.EqualTo("dev"));
+            Assert.That(plugin.DeveloperUrl, Is.EqualTo("https://example.com/dev"));
+            Assert.That(plugin.ProjectUrl, Is.EqualTo("https://example.com/project"));
+            Assert.That(plugin.Types, Is.EquivalentTo(new[] { PluginType.View, PluginType.Utility }));
+            Assert.That(plugin.Downloads, Is.EqualTo(1000));
+            Assert.That(plugin.ReleaseDate, Is.EqualTo(released.ToLocalTime()));
+            Assert.That(plugin.Versions.Select(v => v.Version), Is.EqualTo(new[] { new Version(1, 1), new Version(1, 0) }));
+            Assert.That(plugin.Versions[0].DownloadUrl, Is.EqualTo("https://example.com/1.1"));
+            Assert.That(plugin.Versions[0].ReleaseDate, Is.EqualTo(released.ToLocalTime()));
+            Assert.That(plugin.Versions[0].Downloads, Is.EqualTo(30));
+            Assert.That(plugin.Versions[0].Sha256, Is.EqualTo("abc"));
+            Assert.That(plugin.Versions[1].ReleaseDate, Is.EqualTo(default(DateTime)));
+        });
     }
 
     [Test]
-    public void Downloads_WithoutVersions_IsZero()
+    public void Create_SortsVersionsNewestFirst()
     {
-        Assert.That(CreatePlugin().Downloads, Is.Zero);
+        MarketPlugin market = new()
+        {
+            Versions =
+            [
+                new MarketPluginVersion { Version = new Version(1, 9) },
+                new MarketPluginVersion { Version = new Version(1, 10) },
+                new MarketPluginVersion { Version = new Version(1, 2) },
+            ],
+        };
+
+        StorePlugin plugin = StorePlugin.Create(market);
+
+        Assert.That(plugin.Versions.Select(v => v.Version),
+            Is.EqualTo(new[] { new Version(1, 10), new Version(1, 9), new Version(1, 2) }));
+    }
+
+    [Test]
+    public void Create_WithoutVersionList_FallsBackToLatestVersion()
+    {
+        MarketPlugin market = new()
+        {
+            DescriptionDetailed = null,
+            LatestVersion = new MarketPluginVersion { Version = new Version(2, 0), DownloadUrl = "https://example.com/2.0" },
+        };
+
+        StorePlugin plugin = StorePlugin.Create(market);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugin.DescriptionDetailed, Is.Empty);
+            Assert.That(plugin.Versions.Select(v => v.DownloadUrl), Is.EqualTo(new[] { "https://example.com/2.0" }));
+        });
+    }
+
+    [Test]
+    public void Create_WithoutAnyVersion_HasNoVersions()
+    {
+        StorePlugin plugin = StorePlugin.Create(new MarketPlugin());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugin.Versions, Is.Empty);
+            Assert.That(plugin.ReleaseDate, Is.EqualTo(default(DateTime)));
+        });
     }
 
     [Test]
@@ -84,7 +172,10 @@ public class StorePluginTest
         plugin.Name = "游戏库增强";
         plugin.DescriptionDetailed = new string('长', 5000);
         foreach (StorePluginVersion v in plugin.Versions)
-            v.DownloadUrl = $"https://plugin.api.potatovn.net/api/universal/pvn-plugin/{plugin.RepoName}/plugin/{v.Version}/plugin.pvnplugin.zip";
+        {
+            v.DownloadUrl = $"https://plugin.potatovn.net/api/v1/market/plugins/{plugin.Id}/versions/{v.Version}/download";
+            v.Sha256 = "d2299c4523c91dcef5e4b6fe363f676741cc7e9fdb62933f3ac9105a234df402";
+        }
         StorePluginVersion version = plugin.Versions[0];
 
         var json = JsonConvert.SerializeObject(new List<ToInstallStorePlugin> { ToInstallStorePlugin.Create(plugin, version) },
@@ -99,6 +190,7 @@ public class StorePluginTest
             Assert.That(result.Name, Is.EqualTo(plugin.Name));
             Assert.That(result.Version, Is.EqualTo(version.Version));
             Assert.That(result.DownloadUrl, Is.EqualTo(version.DownloadUrl));
+            Assert.That(result.Sha256, Is.EqualTo(version.Sha256));
         });
     }
 
@@ -107,7 +199,6 @@ public class StorePluginTest
     {
         return new StorePlugin
         {
-            RepoName = "example",
             Versions = versions.Select(v => new StorePluginVersion { Version = new Version(v) }).ToList(),
         };
     }

@@ -43,9 +43,14 @@ public static partial class Utils
     /// 获取软件默认HttpClient
     /// </summary>
     /// <returns></returns>
-    public static HttpClient GetDefaultHttpClient()
+    public static HttpClient GetDefaultHttpClient() => GetDefaultHttpClient(new HttpClientHandler());
+
+    /// <summary>
+    /// 获取使用指定handler（如需要开启自动解压）的软件默认HttpClient
+    /// </summary>
+    public static HttpClient GetDefaultHttpClient(HttpMessageHandler handler)
     {
-        HttpClient client = new();
+        HttpClient client = new(handler);
         var version = RuntimeHelper.GetVersion();
         client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
             $"GoldenPotato/PotatoVN/{version} (Windows) (https://github.com/GoldenPotato137/PotatoVN)");

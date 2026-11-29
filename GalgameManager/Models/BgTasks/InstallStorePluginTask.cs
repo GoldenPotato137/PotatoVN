@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Helpers;
 using SharpCompress.Archives;
@@ -27,6 +29,8 @@ public class InstallStorePluginTask : BgTaskBase
     public string PluginName { get; set; } = string.Empty;
     private Guid _pluginId = Guid.Empty;
     private Version _version = new();
+    /// 插件包的SHA-256，为null时不校验
+    private readonly string? _sha256;
     /// 发起这个任务的商店插件条目，安装成功后需要回写其状态，让界面上的角标/过滤立即更新。<br/>
     /// 仅在内存中传递（本任务未注册进BgTaskService的启动串恢复），从Json恢复时为null。
     private readonly StorePlugin? _storePlugin;
@@ -53,6 +57,7 @@ public class InstallStorePluginTask : BgTaskBase
         PluginFolderPath = Path.Combine(pluginService.PluginDir.FullName, folderName);
         _version = plugin.Version;
         _pluginId = plugin.Id;
+        _sha256 = plugin.Sha256;
     }
 
     protected override Task RecoverFromJsonInternal() => Task.CompletedTask;
@@ -122,6 +127,9 @@ public class InstallStorePluginTask : BgTaskBase
     {
         HttpClient httpClient = Utils.GetDefaultHttpClient();
         using HttpResponseMessage response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        // 打开商店之后插件可能被下架了
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new PvnException("InstallStorePluginTask_PluginRemoved".GetLocalized(PluginName));
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength ?? 1;
@@ -130,6 +138,7 @@ public class InstallStorePluginTask : BgTaskBase
         await using Stream contentStream = await response.Content.ReadAsStreamAsync();
         await using FileStream fileStream = new(targetFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
 
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[81920];
         long totalRead = 0;
         int read;
@@ -138,6 +147,7 @@ public class InstallStorePluginTask : BgTaskBase
         while ((read = await contentStream.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
         {
             await fileStream.WriteAsync(buffer.AsMemory(0, read));
+            hash.AppendData(buffer, 0, read);
             totalRead += read;
 
             if (hasContentLength)
@@ -155,6 +165,10 @@ public class InstallStorePluginTask : BgTaskBase
                 ChangeProgress(0, 1, "InstallStorePluginTask_Downloading_NoLength".GetLocalized(speedText));
             }
         }
+
+        if (_sha256 is not null && !Convert.ToHexString(hash.GetHashAndReset())
+                .Equals(_sha256, StringComparison.OrdinalIgnoreCase))
+            throw new PvnException("InstallStorePluginTask_HashMismatch".GetLocalized(PluginName));
     }
 
     private static Task ExtractPluginAsync(string zipPath, string targetDirectory)

@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using GalgameManager.Enums;
+using GalgameManager.Helpers.API.Market;
 
 namespace GalgameManager.Models;
 
@@ -8,8 +9,6 @@ namespace GalgameManager.Models;
 /// </summary>
 public partial class StorePlugin : ObservableObject
 {
-    /// 插件所在仓库名
-    public required string RepoName;
     /// 插件ID
     [ObservableProperty] private Guid _id;
     /// 插件名
@@ -28,15 +27,47 @@ public partial class StorePlugin : ObservableObject
     public string? Logo => !string.IsNullOrEmpty(LogoPath) ? LogoPath : LogoUrl;
     /// 插件发布日期
     [ObservableProperty] private DateTime _releaseDate;
-    /// 插件各个版本与下载链接
+    /// 插件各个版本与下载链接，按版本号从新到旧排列
     public List<StorePluginVersion> Versions { get; set; } = [];
-    /// 插件所有版本的下载次数之和
-    public long Downloads => Versions.Sum(v => v.Downloads);
+    /// 插件总下载量，由商店直接提供（含被作者隐藏的版本，所以不能用<see cref="Versions"/>累加）
+    public long Downloads { get; set; }
     /// 插件类别
     public List<PluginType> Types { get; set; } = [];
 
     [ObservableProperty] private StorePluginStatus _status = StorePluginStatus.NotInstalled;
     [ObservableProperty] private Version? _installedVersion;
+
+    /// <summary>
+    /// 由插件市场接口返回的插件创建商店条目，需要接口带上详细描述与全部版本（include=description,versions）
+    /// </summary>
+    public static StorePlugin Create(MarketPlugin plugin)
+    {
+        List<MarketPluginVersion> versions = plugin.Versions
+                                             ?? (plugin.LatestVersion is null ? [] : [plugin.LatestVersion]);
+        return new StorePlugin
+        {
+            Id = plugin.Id,
+            Name = plugin.Name,
+            DescriptionShort = plugin.DescriptionShort,
+            DescriptionDetailed = plugin.DescriptionDetailed ?? string.Empty,
+            Developer = plugin.Developer,
+            DeveloperUrl = plugin.DeveloperUrl,
+            ProjectUrl = plugin.ProjectUrl,
+            LogoUrl = plugin.IconUrl,
+            Types = PluginTypeHelper.Separate(plugin.Types),
+            ReleaseDate = plugin.LatestVersion?.ReleasedAt?.ToLocalTime() ?? default,
+            Downloads = plugin.Downloads,
+            // 接口已经按版本号降序，这里仍然排一次：UpdateStatus与详情对话框都把Versions[0]当作最新版
+            Versions = versions.OrderByDescending(v => v.Version).Select(v => new StorePluginVersion
+            {
+                Version = v.Version,
+                DownloadUrl = v.DownloadUrl,
+                ReleaseDate = v.ReleasedAt?.ToLocalTime() ?? default,
+                Downloads = v.Downloads,
+                Sha256 = v.Sha256,
+            }).ToList(),
+        };
+    }
 
     /// <summary>
     /// 根据已安装的版本刷新<see cref="InstalledVersion"/>与<see cref="Status"/>。<br/>
@@ -71,6 +102,8 @@ public class StorePluginVersion
     public string DownloadUrl = string.Empty;
     public DateTime ReleaseDate;
     public long Downloads;
+    /// 插件包的SHA-256（小写十六进制），为null表示不校验
+    public string? Sha256;
 }
 
 /// <summary>
@@ -84,6 +117,8 @@ public class ToInstallStorePlugin
     public string Name = string.Empty;
     public Version Version = new();
     public string DownloadUrl = string.Empty;
+    /// 插件包的SHA-256，旧版本排队的升级没有这个字段（为null），不校验
+    public string? Sha256;
 
     public static ToInstallStorePlugin Create(StorePlugin plugin, StorePluginVersion version) => new()
     {
@@ -91,5 +126,6 @@ public class ToInstallStorePlugin
         Name = plugin.Name,
         Version = version.Version,
         DownloadUrl = version.DownloadUrl,
+        Sha256 = version.Sha256,
     };
 }
