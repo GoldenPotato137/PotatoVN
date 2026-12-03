@@ -163,10 +163,16 @@ public static class ExVndb
     public static async Task<ExVn?> TryGetExVnAsync(string id)
     {
         _isUsing = true;
-        Init();
-        ExVn? result = await _db!.Table<ExVn>().Where(v => v.Id == id).FirstOrDefaultAsync();
-        _isUsing = false;
-        return result;
+        try
+        {
+            Init();
+            if (_db is null) return null;
+            return await _db.Table<ExVn>().Where(v => v.Id == id).FirstOrDefaultAsync();
+        }
+        finally
+        {
+            _isUsing = false;
+        }
     }
 
     [Table("Vns")]

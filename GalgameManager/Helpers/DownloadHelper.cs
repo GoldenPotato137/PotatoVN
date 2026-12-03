@@ -90,12 +90,16 @@ public static class DownloadHelper
         }
     }
 
+    /// <remarks>
+    /// 保持 6 参数且不要增加同名重载：线上插件通过反射无参数类型列表查找并按 6 参调用该方法；
+    /// 需要自定义超时等新参数请直接调用 <see cref="DownloadAndSaveImageAsync"/>。
+    /// </remarks>
     public static Task<string?> DownloadAndSaveImageWithDiffThread(string? imageUrl, int retry = 0,
         string? fileNameWithoutExtension = null, Action<Exception>? onException = null, HttpClient? client = null,
-        DirectoryInfo? targetFolder = null, TimeSpan? timeout = null)
+        DirectoryInfo? targetFolder = null)
     {
         return Task.Run(() => DownloadAndSaveImageAsync(imageUrl, retry, fileNameWithoutExtension, onException,
-            client, targetFolder, timeout));
+            client, targetFolder));
     }
 
     /// <summary>
@@ -135,11 +139,21 @@ public static class DownloadHelper
         $"{gameUuid:N}_{characterName}_{(preview ? "Preview" : "Large")}".RemoveInvalidChars();
 
     /// <summary>
+    /// 选择本地图片并复制到应用的图片目录（保留原文件名），同名目标文件会被覆盖。
+    /// </summary>
+    /// <remarks>
+    /// 保持 0 参数且不要增加同名重载：线上插件通过反射无参数类型列表查找并无参调用该方法；
+    /// 需要指定保存文件名请使用 <see cref="PickImageWithNameAsync"/>。
+    /// </remarks>
+    /// <returns>保存后的图片路径；用户取消选择时返回null</returns>
+    public static Task<string?> PickImageAsync() => PickImageWithNameAsync(null);
+
+    /// <summary>
     /// 选择本地图片并复制到应用的图片目录，同名目标文件会被覆盖。
     /// </summary>
     /// <param name="fileNameWithoutExtension">保存时使用的文件名（不含扩展名）；为null时保留原文件名，指定时沿用所选图片的扩展名并移除非法文件名字符</param>
     /// <returns>保存后的图片路径；用户取消选择时返回null</returns>
-    public static async Task<string?> PickImageAsync(string? fileNameWithoutExtension = null)
+    public static async Task<string?> PickImageWithNameAsync(string? fileNameWithoutExtension)
     {
         FileOpenPicker openPicker = new()
         {
@@ -236,6 +250,18 @@ public static class DownloadHelper
         {
             inputStream?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// 同步版本的图像处理接口，仅保留用于兼容通过反射/Harmony 调用旧签名的插件；新代码请使用 <see cref="ProcessImageAsync"/>。
+    /// </summary>
+    [Obsolete("请使用 ProcessImageAsync")]
+    public static void ProcessImage(string inputPath, string outputPath, bool cutBottom,
+        Func<int, int, int, int, float>? transparencyFunction = null)
+    {
+        // 用 Task.Run 脱离调用方 SynchronizationContext（如 UI 线程），避免在 WinRT 异步编解码上死锁
+        Task.Run(() => ProcessImageAsync(inputPath, outputPath, cutBottom, transparencyFunction))
+            .GetAwaiter().GetResult();
     }
 
     /// <summary>

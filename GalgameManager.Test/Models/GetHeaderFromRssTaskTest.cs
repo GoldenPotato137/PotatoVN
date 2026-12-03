@@ -1,3 +1,4 @@
+using System.Reflection;
 using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
@@ -81,5 +82,46 @@ public class GetHeaderFromRssTaskTest
             new Dictionary<Guid, bool> { [game.Uuid] = true }, isLarge: true);
 
         Assert.That(await GetHeaderFromRssTask.NeedPvnBannerAsync(game, _settings), Is.False);
+    }
+
+    [Test]
+    public void GetHeaderFromRssTask_ShouldKeepGalgameQueueSignatureForPluginHarmonyPatch()
+    {
+        MethodInfo? processItem = typeof(GetHeaderFromRssTask).GetMethod("ProcessItemAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(typeof(GetHeaderFromRssTask).BaseType, Is.EqualTo(typeof(QueueTaskBase<Galgame>)));
+            Assert.That(processItem, Is.Not.Null);
+            Assert.That(processItem!.GetParameters().Select(p => p.ParameterType),
+                Is.EqualTo(new[] { typeof(Galgame) }));
+        });
+    }
+
+    [Test]
+    public async Task QueueTaskBase_ProcessItemReturnsNullTask_ShouldNotThrow()
+    {
+        NullReturningQueueTask task = new();
+        task.Queue.Enqueue("item");
+
+        await task.Run();
+
+        Assert.That(task.ProcessedCount, Is.EqualTo(1));
+    }
+
+    private sealed class NullReturningQueueTask : QueueTaskBase<string>
+    {
+        public int ProcessedCount { get; private set; }
+        public override string Title => "test";
+        protected override string ProgressTitle() => "{0}";
+        protected override string ProgressMsg(string item) => item;
+        protected override string ProgressWaitingMsg() => "{0}";
+
+        protected override Task ProcessItemAsync(string item)
+        {
+            ProcessedCount++;
+            return null!;
+        }
     }
 }

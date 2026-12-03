@@ -24,9 +24,11 @@ public abstract class QueueTaskBase<TQueueItem> : BgTaskBase where TQueueItem : 
                 while (_fetchingItems.Count < MaxRunning() && Queue.TryDequeue(out TQueueItem? s))
                 {
                     _fetchingItems.Add(s);
-                    _ = Task.Run(async ()=>
+                    _ = Task.Run(async () =>
                     {
-                        await ProcessItemAsync(s);
+                        // 部分插件的 Harmony Prefix 拦截 ProcessItemAsync 返回 false 时可能未给 __result 赋值，判空避免 NRE
+                        if (ProcessItemAsync(s) is { } task)
+                            await task;
                     }).ContinueWith(t =>
                     {
                         _fetchingItems.TryTake(out _);

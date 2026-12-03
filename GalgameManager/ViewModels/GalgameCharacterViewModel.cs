@@ -88,7 +88,7 @@ public partial class GalgameCharacterViewModel (
         
         Galgame? game = galgameService.Galgames.FirstOrDefault(g => g.Characters.Contains(Character));
         if (game is null) return;
-        var imagePath = await DownloadHelper.PickImageAsync(
+        var imagePath = await DownloadHelper.PickImageWithNameAsync(
             DownloadHelper.GetCharacterImageFileName(game.Uuid, Character.Name));
         if (imagePath is null) return;
         

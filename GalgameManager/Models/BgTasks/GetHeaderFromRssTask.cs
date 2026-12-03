@@ -8,12 +8,12 @@ using GalgameManager.Helpers.Phrase;
 
 namespace GalgameManager.Models.BgTasks;
 
-public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderRequest>, IGameProcessQueue
+/// <remarks>
+/// 保持继承 <see cref="QueueTaskBase{TQueueItem}"/>（参数为 <see cref="Galgame"/>）且 <c>ProcessItemAsync</c> 保持单参 <see cref="Galgame"/>，
+/// 以兼容通过 Harmony 拦截该方法实现横幅搜刮过滤的插件。
+/// </remarks>
+public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
 {
-    /// <param name="Game">要获取横幅图的游戏</param>
-    /// <param name="PvnBannerOnly">只尝试替换为PotatoVN banner，没有banner时保持原图</param>
-    public record HeaderRequest(Galgame Game, bool PvnBannerOnly);
-
     /// <summary>
     /// PotatoVN自制banner图（无需裁切）的地址前缀，完整地址为{前缀}v{vndbId}.png，并非所有游戏都有
     /// </summary>
@@ -23,6 +23,9 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
     private static readonly SemaphoreSlim PvnBannerMapLock = new(1, 1);
     /// 本次启动中已尝试过替换PotatoVN banner的游戏，避免没有banner的游戏每次打开详情页都请求一次
     private static readonly ConcurrentDictionary<Guid, byte> PvnBannerTriedGames = new();
+
+    /// 标记仅尝试替换为PotatoVN banner（没有banner时保持原图）的队列项，键为游戏Uuid
+    private readonly ConcurrentDictionary<Guid, byte> _pvnBannerOnlyGames = new();
 
     private readonly IGalgameCollectionService _gameService;
     private readonly VndbPhraser _vndbParser;
@@ -43,7 +46,9 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
     public void AddGalgame(Galgame? game)
     {
         if (game is null) return;
-        Queue.Enqueue(new HeaderRequest(game, false));
+        // 完整横幅搜刮优先：清除可能残留的“仅替换PotatoVN banner”标记
+        _pvnBannerOnlyGames.TryRemove(game.Uuid, out _);
+        Queue.Enqueue(game);
         UpdateProgressMsg();
     }
 
@@ -52,7 +57,10 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
     /// </summary>
     public void AddGalgameForPvnBanner(Galgame game)
     {
-        Queue.Enqueue(new HeaderRequest(game, true));
+        // 若该游戏已在完整搜刮队列中则不降级为PvnBannerOnly
+        if (!Queue.Any(g => g.Uuid == game.Uuid))
+            _pvnBannerOnlyGames[game.Uuid] = 0;
+        Queue.Enqueue(game);
         UpdateProgressMsg();
     }
 
@@ -72,12 +80,12 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
 
     public override string Title => "GetHeaderFromRssTask_Title".GetLocalized();
 
-    protected async override Task ProcessItemAsync(HeaderRequest request)
+    protected async override Task ProcessItemAsync(Galgame item)
     {
-        Galgame item = request.Game;
+        var pvnBannerOnly = _pvnBannerOnlyGames.TryRemove(item.Uuid, out _);
         if (item.HeaderImagePath.IsLock) return;
         List<Func<Task<string?>>> sources = [];
-        if (request.PvnBannerOnly)
+        if (pvnBannerOnly)
             sources.Add(GetPvnBannerUrlAsync);
         else
         {
@@ -94,9 +102,9 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
         foreach (Func<Task<string?>> source in sources)
         {
             url = await source();
-            rawImage = await DownloadHelper.DownloadAndSaveImageWithDiffThread(url,
+            rawImage = await Task.Run(() => DownloadHelper.DownloadAndSaveImageAsync(url,
                 fileNameWithoutExtension: $"{item.Name.Value?.RemoveInvalidChars() ?? string.Empty}_tmp",
-                timeout: DownloadTimeout);
+                timeout: DownloadTimeout));
             if (rawImage is not null) break;
         }
 
@@ -126,7 +134,7 @@ public class GetHeaderFromRssTask : QueueTaskBase<GetHeaderFromRssTask.HeaderReq
 
     protected override string ProgressTitle() => "GetHeaderFromRssTask_Progress_Title";
 
-    protected override string ProgressMsg(HeaderRequest item) => item.Game.Name.Value ?? string.Empty;
+    protected override string ProgressMsg(Galgame item) => item.Name.Value ?? string.Empty;
 
     protected override string ProgressWaitingMsg() => "GetHeaderFromRssTask_Progress_Waiting";
 
