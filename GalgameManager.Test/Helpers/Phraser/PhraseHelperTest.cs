@@ -57,4 +57,19 @@ public class PhraseHelperTest
         // Assert
         Assert.That(id, Is.Null);
     }
+
+    [Test]
+    public async Task TryGetSteamIdAsync_WithVndbId32811AndNullName_Returns3113990()
+    {
+        // Arrange
+        GalgameManager.Models.Galgame game = new()
+        {
+            Name = { Value = null },
+            Ids = { [(int)GalgameManager.Enums.RssType.Vndb] = "32811" },
+        };
+        // Act
+        var id = await PhraseHelper.TryGetSteamIdAsync(game);
+        // Assert
+        Assert.That(id, Is.EqualTo(3113990));
+    }
 }

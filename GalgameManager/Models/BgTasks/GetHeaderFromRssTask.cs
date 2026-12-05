@@ -66,16 +66,26 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
 
     /// <summary>
     /// 打开游戏详情页时是否需要尝试将横幅图替换为PotatoVN banner：
-    /// 启用了PotatoVN banner、不是steam游戏、横幅图未锁定、尚未替换过，且本次启动还没尝试过
+    /// 启用了PotatoVN banner、不是steam游戏（且当前横幅也非steam图）、横幅图未锁定、尚未替换过，且本次启动还没尝试过
     /// </summary>
     public static async Task<bool> NeedPvnBannerAsync(Galgame game, ILocalSettingsService settingsService)
     {
         if (!await settingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner)) return false;
-        if (game.HeaderImagePath.IsLock || IsSteamGame(game)) return false;
+        if (game.HeaderImagePath.IsLock || IsSteamGame(game) || IsSteamHeaderUrl(game.HeaderImageUrl)) return false;
         Dictionary<Guid, bool>? replacedMap =
             await settingsService.ReadSettingAsync<Dictionary<Guid, bool>>(KeyValues.PvnBannerReplacedMap, isLarge: true);
         if (replacedMap?.GetValueOrDefault(game.Uuid) == true) return false;
         return PvnBannerTriedGames.TryAdd(game.Uuid, 0);
+    }
+
+    /// <summary>
+    /// 完整搜刮横幅时是否应尝试从 Steam 获取：显式带有 Steam ID，或未禁用 Steam（Ids[Steam] != "-1"）且能从本地映射库精确匹配到 Steam ID
+    /// </summary>
+    public static async Task<bool> CanFetchSteamHeaderAsync(Galgame game)
+    {
+        if (game.Ids[(int)RssType.Steam] == "-1") return false;
+        if (IsSteamGame(game)) return true;
+        return await PhraseHelper.TryGetSteamIdAsync(game) is not null;
     }
 
     public override string Title => "GetHeaderFromRssTask_Title".GetLocalized();
@@ -92,7 +102,7 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
             item.AutoFetchStatus.HeaderImage = true;
             await _gameService.SaveGalgameAsync(item);
             // 优先级：steam -> PotatoVN banner -> vndb截图，下载失败（如PotatoVN没有该游戏的banner，404）则顺延
-            if (IsSteamGame(item)) sources.Add(() => _steamParser.GetGalHeaderAsync(item));
+            if (await CanFetchSteamHeaderAsync(item)) sources.Add(() => _steamParser.GetGalHeaderAsync(item));
             if (await _settingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner))
                 sources.Add(GetPvnBannerUrlAsync);
             sources.Add(() => _vndbParser.GetGalHeaderAsync(item));
@@ -158,6 +168,9 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
 
     private static bool IsSteamGame(Galgame game) =>
         !string.IsNullOrEmpty(game.Ids[(int)RssType.Steam]) && game.Ids[(int)RssType.Steam] != "-1";
+
+    private static bool IsSteamHeaderUrl(string? url) =>
+        url?.Contains("cdn.akamai.steamstatic.com") == true;
 
     public static bool ShouldProcess(string url) =>
         url.Contains("cdn.akamai.steamstatic.com") || url.Contains("vndb.org") ||

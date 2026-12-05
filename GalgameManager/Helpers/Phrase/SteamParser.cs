@@ -26,7 +26,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
     public async Task<Galgame?> GetGalgameInfo(Galgame galgame)
     {
         var appId = TryParseId(galgame);
-        if (appId is null && galgame.Name.Value is not null)
+        if (appId is null)
             appId = await QueryAppIdByNameAsync(galgame);
         if (appId is null) return null;
 
@@ -73,7 +73,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
     public async Task<string?> GetGalHeaderAsync(Galgame galgame)
     {
         var appId = TryParseId(galgame);
-        if (appId is null && galgame.Name.Value is not null)
+        if (appId is null)
             appId = await QueryAppIdByNameAsync(galgame);
         if (appId is null) return null;
         return $"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_hero.jpg";
@@ -91,7 +91,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
     public async Task<List<string>> GetGalCoversAsync(Galgame galgame)
     {
         var appId = TryParseId(galgame);
-        if (appId is null && galgame.Name.Value is not null)
+        if (appId is null)
             appId = await QueryAppIdByNameAsync(galgame);
         if (appId is null) return [];
 
@@ -108,7 +108,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
         if (dict.TryGetValue(appId.ToString()!, out SteamAppDetailResponse? rsp) == false || rsp.Success == false ||
             rsp.Data is null)
             return [];
-        
+
         // If we reached here, the AppId is considered valid, so construct the cover URL
         return [$"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_600x900.jpg"];
     }

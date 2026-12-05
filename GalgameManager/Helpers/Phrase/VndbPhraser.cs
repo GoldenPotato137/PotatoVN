@@ -87,7 +87,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
 
     public static int GetId(string id)
     {
-        if (id.StartsWith("v")) return int.Parse(id[1..]);
+        if (id.StartsWith("v") && int.TryParse(id[1..], out var vi)) return vi;
         if (int.TryParse(id, out var i)) return i;
         return 0;
     }

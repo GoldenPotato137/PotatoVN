@@ -14,7 +14,7 @@ public class MixedPhraserTest
     private YmgalPhraser _ymgalPhraser = null!;
     private SteamParser _steamParser = null!;
     private HikarinagiPhraser _hikarinagiPhraser = null!;
-    
+
     [SetUp]
     public void Init()
     {
@@ -64,10 +64,10 @@ public class MixedPhraserTest
                 Assert.That(game.ImageUrl?.StartsWith("https://cdn.akamai.steamstatic.com/steam/apps/1776970/library_600x900.jpg"), Is.True);
                 break;
         }
-        
+
         Assert.Pass();
     }
-    
+
     [Test]
     [TestCase("千恋万花")]
     [TestCase("Ever17 -the out of infinity-")]
@@ -108,11 +108,11 @@ public class MixedPhraserTest
                 Assert.That(game.ImageUrl?.StartsWith("https://lain.bgm.tv/"), Is.True); // 从BGM中获取
                 break;
         }
-        
+
         Assert.Pass();
     }
-    
-    
+
+
     [Test]
     [TestCase("千恋＊万花")]
     public async Task ParseTestWithCustomEnabled(string name)
@@ -167,7 +167,39 @@ public class MixedPhraserTest
                 if(game.Developer != "Navel") Assert.Fail(); // 从VNDB中获取
                 break;
         }
-        
+
         Assert.Pass();
+    }
+
+    [Test]
+    public async Task PhraseTest_VndbAndSteamOnly_PreservesSteamIdFor32811()
+    {
+        // Arrange
+        MixedPhraser phraser = new(_bgmPhraser, _vndbPhraser, _ymgalPhraser, _steamParser, _hikarinagiPhraser, new MixedPhraserData
+        {
+            Order = new MixedPhraserOrder().SetToDefault(),
+            Enabled = new MixedPhraserEnabled
+            {
+                BangumiEnabled = false,
+                VndbEnabled = true,
+                YmgalEnabled = false,
+                SteamEnabled = true,
+                HikarinagiEnabled = false,
+            },
+        });
+        Galgame byName = new("恋爱成双");
+        Galgame byVndbIdOnly = new() { Name = { Value = null }, Ids = { [(int)RssType.Vndb] = "32811" } };
+
+        // Act
+        Galgame? resByName = await phraser.GetGalgameInfo(byName);
+        Galgame? resById = await phraser.GetGalgameInfo(byVndbIdOnly);
+
+        // Assert
+        Assert.That(resByName, Is.Not.Null);
+        Assert.That(resByName!.Ids[(int)RssType.Vndb], Is.EqualTo("32811"));
+        Assert.That(resByName.Ids[(int)RssType.Steam], Is.EqualTo("3113990"));
+        Assert.That(resById, Is.Not.Null);
+        Assert.That(resById!.Ids[(int)RssType.Vndb], Is.EqualTo("32811"));
+        Assert.That(resById.Ids[(int)RssType.Steam], Is.EqualTo("3113990"));
     }
 }

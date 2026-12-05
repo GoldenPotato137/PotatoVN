@@ -52,6 +52,111 @@ public class MixedPhraserTimeoutTest
         Assert.That(result, Is.Null);
     }
 
+    [Test]
+    public async Task GetGalgameInfo_JapaneseVndbAndChineseSteamTitle_KeepsSteamIdViaCandidateTitles()
+    {
+        IGalInfoPhraser vndb = CreateStaticPhraser(RssType.Vndb, new Galgame
+        {
+            RssType = RssType.Vndb,
+            Id = "999999",
+            Name = "架空の新作タイトル",
+            CnName = "架空新作中文名",
+        });
+        IGalInfoPhraser steam = CreateStaticPhraser(RssType.Steam, new Galgame
+        {
+            RssType = RssType.Steam,
+            Id = "888888",
+            Name = "架空新作中文名",
+        });
+        MixedPhraser phraser = CreateVndbAndSteamMixedPhraser(vndb, steam);
+
+        Galgame? result = await phraser.GetGalgameInfo(new Galgame("架空新作中文名"));
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Ids[(int)RssType.Vndb], Is.EqualTo("999999"));
+        Assert.That(result.Ids[(int)RssType.Steam], Is.EqualTo("888888"));
+    }
+
+    [Test]
+    public async Task GetGalgameInfo_MappedVndb32811AndEnglishSteamTitle_KeepsSteamIdViaMapper()
+    {
+        IGalInfoPhraser vndb = CreateStaticPhraser(RssType.Vndb, new Galgame
+        {
+            RssType = RssType.Vndb,
+            Id = "32811",
+            Name = "フタマタ恋愛",
+        });
+        IGalInfoPhraser steam = CreateStaticPhraser(RssType.Steam, new Galgame
+        {
+            RssType = RssType.Steam,
+            Id = "3113990",
+            Name = "Futamata Ren'ai: Two Times the Trouble",
+        });
+        MixedPhraser phraser = CreateVndbAndSteamMixedPhraser(vndb, steam);
+
+        Galgame? result = await phraser.GetGalgameInfo(new Galgame { Name = { Value = null }, Ids = { [(int)RssType.Vndb] = "32811" } });
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Ids[(int)RssType.Vndb], Is.EqualTo("32811"));
+        Assert.That(result.Ids[(int)RssType.Steam], Is.EqualTo("3113990"));
+    }
+
+    [Test]
+    public async Task GetGalgameInfo_MismatchedUnrelatedSteamResult_StillDropsSteamId()
+    {
+        IGalInfoPhraser vndb = CreateStaticPhraser(RssType.Vndb, new Galgame
+        {
+            RssType = RssType.Vndb,
+            Id = "32811",
+            Name = "フタマタ恋愛",
+            CnName = "恋爱成双",
+        });
+        IGalInfoPhraser steam = CreateStaticPhraser(RssType.Steam, new Galgame
+        {
+            RssType = RssType.Steam,
+            Id = "730",
+            Name = "Counter-Strike 2",
+        });
+        MixedPhraser phraser = CreateVndbAndSteamMixedPhraser(vndb, steam);
+
+        Galgame? result = await phraser.GetGalgameInfo(new Galgame("恋爱成双"));
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Ids[(int)RssType.Vndb], Is.EqualTo("32811"));
+        Assert.That(result.Ids[(int)RssType.Steam], Is.Null);
+    }
+
+    private static MixedPhraser CreateVndbAndSteamMixedPhraser(IGalInfoPhraser vndb, IGalInfoPhraser steam)
+    {
+        return new MixedPhraser(
+            CreateDelayedPhraser(RssType.Bangumi, TimeSpan.Zero, null),
+            vndb,
+            CreateDelayedPhraser(RssType.Ymgal, TimeSpan.Zero, null),
+            steam,
+            CreateDelayedPhraser(RssType.Hikarinagi, TimeSpan.Zero, null),
+            new MixedPhraserData
+            {
+                Order = new MixedPhraserOrder().SetToDefault(),
+                Enabled = new MixedPhraserEnabled
+                {
+                    BangumiEnabled = false,
+                    VndbEnabled = true,
+                    YmgalEnabled = false,
+                    SteamEnabled = true,
+                    HikarinagiEnabled = false,
+                },
+                TimeoutSeconds = 5,
+            });
+    }
+
+    private static IGalInfoPhraser CreateStaticPhraser(RssType type, Galgame? result)
+    {
+        Mock<IGalInfoPhraser> mock = new();
+        mock.Setup(p => p.GetPhraseType()).Returns(type);
+        mock.Setup(p => p.GetGalgameInfo(It.IsAny<Galgame>())).ReturnsAsync(result);
+        return mock.Object;
+    }
+
     private static MixedPhraser CreateMixedPhraser(
         int timeoutSeconds,
         IGalInfoPhraser bangumi,

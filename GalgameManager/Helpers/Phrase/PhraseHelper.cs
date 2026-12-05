@@ -57,20 +57,34 @@ public static class PhraseHelper
             ? mapModel.SteamId
             : null;
 
+    public static async Task<int?> TryGetSteamIdAsync(Galgame game) =>
+        await TryGetMapAsync(game) is { SteamId: > 0 } mapModel && mapModel.SteamSimilarity >= MinSimilarity
+            ? mapModel.SteamId
+            : null;
+
     public static async Task<MapModel?> TryGetMapAsync(Galgame game)
     {
         _isUsing = true;
-        Init();
-        MapModel? result = null;
-        if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb]))
-            result ??= await _vnDbMapper!.TryGetMapAsync(VndbPhraser.GetId(game.Ids[(int)RssType.Vndb]!));
-        if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Bangumi]))
-            result ??= (await _vnDbMapper!.TryGetMapsWithBgmId(Convert.ToInt32(game.Ids[(int)RssType.Bangumi])))
-                .FirstOrDefault(map => map.BgmSimilarity >= MinSimilarity);
-        if (!string.IsNullOrEmpty(game.Name.Value))
-            result ??= await TryGetMapAsync(game.Name.Value);
-        _isUsing = false;
-        return result;
+        try
+        {
+            Init();
+            if (_vnDbMapper is null) return null;
+            MapModel? result = null;
+            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb]) &&
+                VndbPhraser.GetId(game.Ids[(int)RssType.Vndb]!) is > 0 and var vndbId)
+                result ??= await _vnDbMapper.TryGetMapAsync(vndbId);
+            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Bangumi]) &&
+                int.TryParse(game.Ids[(int)RssType.Bangumi], out var bgmId) && bgmId > 0)
+                result ??= (await _vnDbMapper.TryGetMapsWithBgmId(bgmId))
+                    .FirstOrDefault(map => map.BgmSimilarity >= MinSimilarity);
+            if (!string.IsNullOrEmpty(game.Name.Value))
+                result ??= await TryGetMapAsync(game.Name.Value);
+            return result;
+        }
+        finally
+        {
+            _isUsing = false;
+        }
     }
 
     /// <summary>
@@ -82,27 +96,41 @@ public static class PhraseHelper
     {
         List<string> result = [];
         _isUsing = true;
-        Init();
-        List<(MapModel model, double similarity)> tmp = await _vnDbMapper!.TryGetMapsWithName(name, MinSimilarity);
-        if (tmp.Count > 0)
+        try
         {
-            var vndbId = tmp[0].model.VndbId;
-            List<TitleModel> t = await _vnDbMapper.Db.Table<TitleModel>().Where(t => t.VndbId == vndbId).ToListAsync();
-            result.AddRange(t.Where(tit => !string.IsNullOrEmpty(tit.Title)).Select(title => title.Title!));
+            Init();
+            if (_vnDbMapper is null) return result;
+            List<(MapModel model, double similarity)> tmp = await _vnDbMapper.TryGetMapsWithName(name, MinSimilarity);
+            if (tmp.Count > 0)
+            {
+                var vndbId = tmp[0].model.VndbId;
+                List<TitleModel> t = await _vnDbMapper.Db.Table<TitleModel>().Where(t => t.VndbId == vndbId).ToListAsync();
+                result.AddRange(t.Where(tit => !string.IsNullOrEmpty(tit.Title)).Select(title => title.Title!));
+            }
+            return result;
         }
-        _isUsing = false;
-        return result;
+        finally
+        {
+            _isUsing = false;
+        }
     }
 
     private static async Task<MapModel?> TryGetMapAsync(string name)
     {
         _isUsing = true;
-        Init();
-        List<(MapModel model, double similarity)> result =
-            await _vnDbMapper!.TryGetMapsWithName(name, MinSimilarity);
-        _isUsing = false;
-        // 结果由库按相似度从高到低排好序，取第一个即可
-        return result.Count > 0 ? result[0].model : null;
+        try
+        {
+            Init();
+            if (_vnDbMapper is null) return null;
+            List<(MapModel model, double similarity)> result =
+                await _vnDbMapper.TryGetMapsWithName(name, MinSimilarity);
+            // 结果由库按相似度从高到低排好序，取第一个即可
+            return result.Count > 0 ? result[0].model : null;
+        }
+        finally
+        {
+            _isUsing = false;
+        }
     }
 }
 
