@@ -398,8 +398,9 @@ public class GalgameSourceCollectionService(
         return SourceServiceFactory.GetSourceService(type).GetSourcePathAsync(gamePath).Result;
     }
 
-    public async Task ExportAsync(Action<string, int, int>? progress)
+    public async Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null)
     {
+        settings ??= new ExportSettings();
         ObservableCollection<GalgameSourceBase> exportData = new();
         for (var i = 0; i < _galgameSources.Count; i++)
         {
@@ -407,7 +408,9 @@ public class GalgameSourceCollectionService(
             progress?.Invoke("GalgameSourceCollectionService_Export_Progress".GetLocalized(source.Name), i + 1,
                 _galgameSources.Count);
             GalgameSourceBase clone = source.DeepClone(new JsonSerializerSettings { Converters = _converters });
-            clone.ImagePath = await localSettingsService.AddImageToExportAsync(clone.ImagePath);
+            clone.ImagePath = settings.ExportGalgameSourceImages
+                ? await localSettingsService.AddImageToExportAsync(clone.ImagePath)
+                : null;
             exportData.Add(clone);
         }
 

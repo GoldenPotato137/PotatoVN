@@ -66,5 +66,5 @@ public interface IStaffService
     /// <param name="sync">是否同步到pvn云端</param>
     public void Delete(Staff staff, bool sync = true);
     
-    public Task ExportAsync(Action<string, int, int>? progress);
+    public Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null);
 }

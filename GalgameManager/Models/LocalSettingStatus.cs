@@ -56,13 +56,15 @@ public class LocalSettingStatus
     public bool ImportStaff = true;
     /// 游戏列表页/库页设置（排序等）与背景图设置是否已处理过导入
     public bool ImportPageSettings = true;
-    public void SetToExport()
+    public void SetToExport(ExportSettings? settings = null)
     {
-        ImportGalgame = false;
-        ImportGalgameSource = false;
-        ImportCategory = false;
-        ImportStaff = false;
-        ImportPageSettings = false;
+        settings ??= new ExportSettings();
+        // 未包含在导出包中的数据类型直接标记为已处理，避免导入端把缺失文件当成空数据进行迁移
+        ImportGalgame = !settings.ExportGames;
+        ImportGalgameSource = !settings.ExportGalgameSources;
+        ImportCategory = !settings.ExportCategories;
+        ImportStaff = !settings.ExportStaff;
+        ImportPageSettings = !settings.ExportPageSettings;
         GameLiteDbUpgrade = false;
         CategoryLiteDbUpgrade = false;
         SourceLiteDbUpgrade = false;

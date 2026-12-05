@@ -1239,6 +1239,26 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
+    private async Task ConfigureExportSettings()
+    {
+        try
+        {
+            ExportSettings settings =
+                await _localSettingsService.ReadSettingAsync<ExportSettings>(KeyValues.ExportSettings) ??
+                new ExportSettings();
+            ExportSettingsDialog dialog = new(settings);
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            await _localSettingsService.SaveSettingAsync(KeyValues.ExportSettings, dialog.Result);
+            _infoService.Info(InfoBarSeverity.Success, msg: "SettingSuccess".GetLocalized());
+        }
+        catch (Exception e)
+        {
+            _infoService.Info(InfoBarSeverity.Error, "SettingsPage_Other_Export_Settings_Fail".GetLocalized(),
+                $"{e.Message}\n{e.StackTrace}");
+        }
+    }
+
+    [RelayCommand]
     private async Task ExportData()
     {
         try

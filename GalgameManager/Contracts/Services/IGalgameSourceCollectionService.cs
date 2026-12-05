@@ -146,5 +146,5 @@ public interface IGalgameSourceCollectionService
     /// 备份数据（调用localSettingService导出）
     /// </summary>
     /// <returns></returns>
-    public Task ExportAsync(Action<string, int, int>? progress);
+    public Task ExportAsync(Action<string, int, int>? progress, ExportSettings? settings = null);
 }
