@@ -2,7 +2,7 @@
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.ViewModels;
-
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.Views;
@@ -22,12 +22,16 @@ public sealed partial class PluginStorePage : Page
 
         // SelectorBar没有ItemsSource，只能手动灌进去；从枚举生成，新增过滤选项时界面自动跟上
         foreach (StorePluginFilter filter in ViewModel.StatusFilters)
-            StatusFilterBar.Items.Add(new SelectorBarItem
+        {
+            SelectorBarItem item = new()
             {
                 Text = filter.GetLocalized(),
                 Tag = filter,
                 IsSelected = filter == ViewModel.SelectedStatusFilter,
-            });
+            };
+            AutomationProperties.SetAutomationId(item, $"StoreFilter_{filter}");
+            StatusFilterBar.Items.Add(item);
+        }
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 

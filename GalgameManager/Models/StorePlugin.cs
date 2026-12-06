@@ -10,7 +10,8 @@ namespace GalgameManager.Models;
 public partial class StorePlugin : ObservableObject
 {
     /// 插件ID
-    [ObservableProperty] private Guid _id;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(StoreCardAutomationId))] private Guid _id;
+    public string StoreCardAutomationId => $"StorePlugin_{Id:N}";
     /// 插件名
     [ObservableProperty] private string _name = string.Empty;
     /// 插件简述
@@ -20,6 +21,10 @@ public partial class StorePlugin : ObservableObject
     [ObservableProperty] private string? _developer;
     [ObservableProperty] private string? _developerUrl;
     [ObservableProperty] private string? _projectUrl;
+    /// 作者显式填写的项目地址（未填写时为null；ProjectUrl由服务端自动回退到StoreUrl）
+    [ObservableProperty] private string? _customProjectUrl;
+    /// 插件网页商店详情页地址
+    [ObservableProperty] private string? _storeUrl;
     /// 插件图标URL
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Logo))] private string? _logoUrl;
     /// 插件图标本地路径
@@ -27,10 +32,26 @@ public partial class StorePlugin : ObservableObject
     public string? Logo => !string.IsNullOrEmpty(LogoPath) ? LogoPath : LogoUrl;
     /// 插件发布日期
     [ObservableProperty] private DateTime _releaseDate;
+    /// 首次上架日期
+    [ObservableProperty] private DateTime _createdAt;
+    /// 最近更新日期
+    [ObservableProperty] private DateTime _updatedAt;
     /// 插件各个版本与下载链接，按版本号从新到旧排列
     public List<StorePluginVersion> Versions { get; set; } = [];
     /// 插件总下载量，由商店直接提供（含被作者隐藏的版本，所以不能用<see cref="Versions"/>累加）
     public long Downloads { get; set; }
+    /// 点赞数
+    [ObservableProperty] private int _likesCount;
+    /// 收藏数
+    [ObservableProperty] private int _bookmarksCount;
+    /// 讨论/反馈帖总数
+    [ObservableProperty] private int _topicsCount;
+    /// 待处理的讨论/反馈帖数
+    [ObservableProperty] private int _openTopicsCount;
+    /// 当前用户是否已点赞
+    [ObservableProperty] private bool _isLiked;
+    /// 当前用户是否已收藏
+    [ObservableProperty] private bool _isBookmarked;
     /// 插件类别
     public List<PluginType> Types { get; set; } = [];
 
@@ -53,10 +74,18 @@ public partial class StorePlugin : ObservableObject
             Developer = plugin.Developer,
             DeveloperUrl = plugin.DeveloperUrl,
             ProjectUrl = plugin.ProjectUrl,
+            CustomProjectUrl = plugin.CustomProjectUrl,
+            StoreUrl = plugin.StoreUrl,
             LogoUrl = plugin.IconUrl,
             Types = PluginTypeHelper.Separate(plugin.Types),
             ReleaseDate = plugin.LatestVersion?.ReleasedAt?.ToLocalTime() ?? default,
+            CreatedAt = plugin.CreatedAt?.ToLocalTime() ?? default,
+            UpdatedAt = plugin.UpdatedAt?.ToLocalTime() ?? plugin.LatestVersion?.ReleasedAt?.ToLocalTime() ?? default,
             Downloads = plugin.Downloads,
+            LikesCount = plugin.LikesCount,
+            BookmarksCount = plugin.BookmarksCount,
+            TopicsCount = plugin.TopicsCount,
+            OpenTopicsCount = plugin.OpenTopicsCount,
             // 接口已经按版本号降序，这里仍然排一次：UpdateStatus与详情对话框都把Versions[0]当作最新版
             Versions = versions.OrderByDescending(v => v.Version).Select(v => new StorePluginVersion
             {
@@ -64,6 +93,8 @@ public partial class StorePlugin : ObservableObject
                 DownloadUrl = v.DownloadUrl,
                 ReleaseDate = v.ReleasedAt?.ToLocalTime() ?? default,
                 Downloads = v.Downloads,
+                Size = v.Size,
+                Changelog = v.Changelog,
                 Sha256 = v.Sha256,
             }).ToList(),
         };
@@ -102,6 +133,8 @@ public class StorePluginVersion
     public string DownloadUrl = string.Empty;
     public DateTime ReleaseDate;
     public long Downloads;
+    public long? Size;
+    public string Changelog = string.Empty;
     /// 插件包的SHA-256（小写十六进制），为null表示不校验
     public string? Sha256;
 }

@@ -16,7 +16,9 @@
 
         <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
                     Margin="{StaticResource CommandBarMargin}">
-            <AppBarButton x:Uid="PluginPage_Add" Command="{x:Bind ViewModel.AddPluginFromStoreCommand}">
+            <AppBarButton x:Uid="PluginPage_Add"
+                          AutomationProperties.AutomationId="PluginPageAddFromStoreButton"
+                          Command="{x:Bind ViewModel.AddPluginFromStoreCommand}">
                 <AppBarButton.Icon>
                     <control:ConditionalFontIcon Symbol="Add" FluentGlyph="&#xE710;" />
                 </AppBarButton.Icon>

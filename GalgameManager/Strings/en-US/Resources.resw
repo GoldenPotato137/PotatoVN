@@ -4433,4 +4433,274 @@ Open the log folder now?</value>
   <data name="ExportTask_NoData" xml:space="preserve">
     <value>No export data is selected. Enable at least one data type in Export Content Settings.</value>
   </data>
+  <data name="StorePluginFilter_Bookmarked" xml:space="preserve">
+    <value>Bookmarked</value>
+  </data>
+  <data name="StorePluginSort_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="StorePluginSort_Likes" xml:space="preserve">
+    <value>Likes</value>
+  </data>
+  <data name="StorePluginSort_Updated" xml:space="preserve">
+    <value>Recently updated</value>
+  </data>
+  <data name="StorePluginSort_Created" xml:space="preserve">
+    <value>Newest</value>
+  </data>
+  <data name="StorePluginSort_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PluginStorePage_SearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search plugins or developers...</value>
+  </data>
+  <data name="PluginStorePage_SortComboBox.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="PluginStorePage_RefreshButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="PluginStorePage_DeveloperFilterLabel.Text" xml:space="preserve">
+    <value>Developer:</value>
+  </data>
+  <data name="PluginStorePage_ClearDeveloperFilter.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Clear developer filter</value>
+  </data>
+  <data name="PluginStorePage_Likes.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Likes</value>
+  </data>
+  <data name="PluginStorePage_Topics.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Discussions</value>
+  </data>
+  <data name="PluginStorePage_BookmarkLoginHint" xml:space="preserve">
+    <value>Sign in with your official PotatoVN account to view and sync your bookmarked plugins.</value>
+  </data>
+  <data name="PluginStoreDetail_DeveloperHomepage.Content" xml:space="preserve">
+    <value>Developer homepage</value>
+  </data>
+  <data name="PluginStoreDetail_OpenWebStore.Content" xml:space="preserve">
+    <value>Open in web store</value>
+  </data>
+  <data name="PluginStoreDetail_VersionComboBox.PlaceholderText" xml:space="preserve">
+    <value>Select version</value>
+  </data>
+  <data name="PluginStoreDetail_OverviewTab.Text" xml:space="preserve">
+    <value>Overview &amp; Versions</value>
+  </data>
+  <data name="PluginStoreDetail_DiscussionsTab" xml:space="preserve">
+    <value>Discussions</value>
+  </data>
+  <data name="PluginStoreDetail_DiscussionsTabWithCount" xml:space="preserve">
+    <value>Discussions ({0})</value>
+  </data>
+  <data name="PluginStoreDetail_DescriptionTitle.Text" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="PluginStoreDetail_InstallThisVersion.Content" xml:space="preserve">
+    <value>Install version</value>
+  </data>
+  <data name="PluginCommunity_GoToAccountButton.Content" xml:space="preserve">
+    <value>Go to Account</value>
+  </data>
+  <data name="PluginCommunity_LoginRequired" xml:space="preserve">
+    <value>Please sign in with an official PotatoVN account first.</value>
+  </data>
+  <data name="PluginCommunity_LoginHint" xml:space="preserve">
+    <value>Sign in with an official PotatoVN account to like, bookmark, post feedback, and reply.</value>
+  </data>
+  <data name="PluginCommunity_CustomServerNotSupported" xml:space="preserve">
+    <value>Plugin community interactions require an official PotatoVN account (read-only browsing is still available).</value>
+  </data>
+  <data name="PluginCommunity_AttachmentTooLarge" xml:space="preserve">
+    <value>Image size cannot exceed 5 MB.</value>
+  </data>
+  <data name="PluginCommunity_UnknownUser" xml:space="preserve">
+    <value>Unknown user</value>
+  </data>
+  <data name="PluginCommunity_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="PluginCommunity_Like.Text" xml:space="preserve">
+    <value>Like</value>
+  </data>
+  <data name="PluginCommunity_Liked.Text" xml:space="preserve">
+    <value>Liked</value>
+  </data>
+  <data name="PluginCommunity_Bookmark.Text" xml:space="preserve">
+    <value>Bookmark</value>
+  </data>
+  <data name="PluginCommunity_Bookmarked.Text" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="PluginCommunity_EmailNotifyLabel.Text" xml:space="preserve">
+    <value>Email notifications</value>
+  </data>
+  <data name="PluginCommunity_Filter_AllCategories" xml:space="preserve">
+    <value>All categories</value>
+  </data>
+  <data name="PluginCommunity_Filter_AllStatuses" xml:space="preserve">
+    <value>All statuses</value>
+  </data>
+  <data name="PluginCommunity_Category_Bug" xml:space="preserve">
+    <value>Bug report</value>
+  </data>
+  <data name="PluginCommunity_Category_Feature" xml:space="preserve">
+    <value>Feature request</value>
+  </data>
+  <data name="PluginCommunity_Category_Question" xml:space="preserve">
+    <value>Question</value>
+  </data>
+  <data name="PluginCommunity_Status_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="PluginCommunity_Status_Resolved" xml:space="preserve">
+    <value>Resolved</value>
+  </data>
+  <data name="PluginCommunity_Status_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="PluginCommunity_TopicSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search topics...</value>
+  </data>
+  <data name="PluginCommunity_SearchButton.Content" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="PluginCommunity_NewTopicButton.Text" xml:space="preserve">
+    <value>New topic</value>
+  </data>
+  <data name="PluginCommunity_NoTopics.Text" xml:space="preserve">
+    <value>No discussions found.</value>
+  </data>
+  <data name="PluginCommunity_TopicCountsSummary" xml:space="preserve">
+    <value>{0} discussions ({1} open · {2} resolved · {3} closed)</value>
+  </data>
+  <data name="PluginCommunity_PinnedBadge.Text" xml:space="preserve">
+    <value>Pinned</value>
+  </data>
+  <data name="PluginCommunity_LockedBadge.Text" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="PluginCommunity_AuthorBadge.Text" xml:space="preserve">
+    <value>Author</value>
+  </data>
+  <data name="PluginCommunity_PrevPage.Content" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="PluginCommunity_NextPage.Content" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="PluginCommunity_BackToTopics.Text" xml:space="preserve">
+    <value>Back to discussions</value>
+  </data>
+  <data name="PluginCommunity_MuteTopic.Text" xml:space="preserve">
+    <value>Mute topic</value>
+  </data>
+  <data name="PluginCommunity_UnmuteTopic.Text" xml:space="preserve">
+    <value>Unmute topic</value>
+  </data>
+  <data name="PluginCommunity_EditButton.Content" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="PluginCommunity_PinButton.Text" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="PluginCommunity_UnpinButton.Text" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="PluginCommunity_LockButton.Text" xml:space="preserve">
+    <value>Lock</value>
+  </data>
+  <data name="PluginCommunity_UnlockButton.Text" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="PluginCommunity_DeleteButton.Content" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="PluginCommunity_RepliesHeader.Text" xml:space="preserve">
+    <value>Replies</value>
+  </data>
+  <data name="PluginCommunity_NoReplies.Text" xml:space="preserve">
+    <value>No replies yet.</value>
+  </data>
+  <data name="PluginCommunity_TopicLockedNotice.Message" xml:space="preserve">
+    <value>This discussion has been locked by an administrator.</value>
+  </data>
+  <data name="PluginCommunity_ReplyBox.PlaceholderText" xml:space="preserve">
+    <value>Write a reply...</value>
+  </data>
+  <data name="PluginCommunity_AddScreenshot.Text" xml:space="preserve">
+    <value>Add screenshot</value>
+  </data>
+  <data name="PluginCommunity_SendReplyButton.Content" xml:space="preserve">
+    <value>Send reply</value>
+  </data>
+  <data name="PluginCommunity_AttachmentCountHint" xml:space="preserve">
+    <value>{0}/{1} screenshots attached (PNG/JPEG/WebP/GIF, max 5 MB each)</value>
+  </data>
+  <data name="PluginCommunity_TopicCreated" xml:space="preserve">
+    <value>Discussion posted.</value>
+  </data>
+  <data name="PluginCommunity_TopicUpdated" xml:space="preserve">
+    <value>Discussion updated.</value>
+  </data>
+  <data name="PluginCommunity_TopicDeleted" xml:space="preserve">
+    <value>Discussion deleted.</value>
+  </data>
+  <data name="PluginCommunity_ReplyUpdated" xml:space="preserve">
+    <value>Reply updated.</value>
+  </data>
+  <data name="PluginCommunity_DeleteTopicConfirmTitle" xml:space="preserve">
+    <value>Delete this discussion?</value>
+  </data>
+  <data name="PluginCommunity_DeleteTopicConfirmContent" xml:space="preserve">
+    <value>The discussion and its attachments will no longer be visible.</value>
+  </data>
+  <data name="PluginCommunity_DeleteReplyConfirmTitle" xml:space="preserve">
+    <value>Delete this reply?</value>
+  </data>
+  <data name="PluginCommunity_DeleteReplyConfirmContent" xml:space="preserve">
+    <value>This reply will no longer be visible.</value>
+  </data>
+  <data name="PluginCommunity_OpenInBrowser" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="PluginCommunity_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="PluginTopicDialog_CreateTitle" xml:space="preserve">
+    <value>New feedback / discussion</value>
+  </data>
+  <data name="PluginTopicDialog_EditTitle" xml:space="preserve">
+    <value>Edit discussion</value>
+  </data>
+  <data name="PluginTopicDialog_Submit" xml:space="preserve">
+    <value>Post</value>
+  </data>
+  <data name="PluginTopicDialog_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="PluginTopicDialog_CategoryLabel.Text" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="PluginTopicDialog_VersionLabel.Text" xml:space="preserve">
+    <value>Plugin version (optional)</value>
+  </data>
+  <data name="PluginTopicDialog_VersionBox.PlaceholderText" xml:space="preserve">
+    <value>e.g. 1.0.3</value>
+  </data>
+  <data name="PluginTopicDialog_TitleLabel.Text" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="PluginTopicDialog_TitleBox.PlaceholderText" xml:space="preserve">
+    <value>Summarize the issue or suggestion (max 120 chars)</value>
+  </data>
+  <data name="PluginTopicDialog_BodyLabel.Text" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="PluginTopicDialog_BodyBox.PlaceholderText" xml:space="preserve">
+    <value>Describe reproduction steps, expected behavior, or details...</value>
+  </data>
+  <data name="PluginReplyEditDialog_Title" xml:space="preserve">
+    <value>Edit reply</value>
+  </data>
 </root>

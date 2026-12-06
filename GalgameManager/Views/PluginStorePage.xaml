@@ -7,8 +7,10 @@
     xmlns:models="using:GalgameManager.Models"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:control="using:GalgameManager.Views.Control"
     xmlns:viewModels="using:GalgameManager.ViewModels"
     x:Name="Page"
+    AutomationProperties.AutomationId="PluginStorePage"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -18,88 +20,189 @@
         <converter:StorePluginStatusToOpacityConverter x:Key="StorePluginStatusToOpacityConverter" />
         <converter:StorePluginStatusToTextConverter x:Key="StorePluginStatusToTextConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter" />
     </Page.Resources>
 
     <Grid>
         <NavigationView IsBackButtonVisible="Collapsed" IsBackEnabled="False" OpenPaneLength="150"
                         MenuItemsSource="{x:Bind ViewModel.PluginTypes}"
                         SelectedItem="{x:Bind ViewModel.SelectedPluginType, Mode=TwoWay}"
-                        IsSettingsVisible="False"
-                        >
+                        IsSettingsVisible="False">
             <NavigationView.MenuItemTemplate>
                 <DataTemplate x:DataType="viewModels:PluginTypeViewModel">
                     <NavigationViewItem Content="{x:Bind Title}"
-                                        Icon="{x:Bind Icon}"/>
+                                        Icon="{x:Bind Icon}" />
                 </DataTemplate>
             </NavigationView.MenuItemTemplate>
 
-            <Grid RowDefinitions="Auto,*">
-                <!-- 安装状态过滤-->
-                <!-- 选项由ViewModel.StatusFilters在代码后置里生成，见PluginStorePage.xaml.cs -->
-                <controls:SelectorBar x:Name="StatusFilterBar" Grid.Row="0"
-                                      HorizontalAlignment="Left" Margin="20,0,20,0"
-                                      SelectionChanged="StatusFilterBar_SelectionChanged"/>
+            <Grid RowDefinitions="Auto,Auto,Auto,*">
+                <!-- 顶部栏：安装/收藏状态筛选 + 搜索 + 排序 + 刷新 -->
+                <Grid Grid.Row="0" Margin="20,4,20,0" ColumnSpacing="12" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <ScrollViewer Grid.Row="1">
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Plugins}" Margin="20,12,20,20">
+                    <!-- 选项由 ViewModel.StatusFilters 在代码后置里生成，见 PluginStorePage.xaml.cs -->
+                    <controls:SelectorBar x:Name="StatusFilterBar" Grid.Column="0"
+                                          AutomationProperties.AutomationId="PluginStoreStatusFilterBar"
+                                          HorizontalAlignment="Left" VerticalAlignment="Center"
+                                          SelectionChanged="StatusFilterBar_SelectionChanged" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBox x:Uid="PluginStorePage_SearchBox"
+                                 AutomationProperties.AutomationId="PluginStoreSearchBox"
+                                 Width="200"
+                                 Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <control:ComboBoxWithI18N x:Uid="PluginStorePage_SortComboBox"
+                                                  AutomationProperties.AutomationId="PluginStoreSortComboBox"
+                                                  ItemsSource="{x:Bind ViewModel.SortOptions}"
+                                                  SelectedItem="{x:Bind ViewModel.SelectedSort, Mode=TwoWay}" />
+
+                        <Button x:Uid="PluginStorePage_RefreshButton"
+                                AutomationProperties.AutomationId="PluginStoreRefreshButton"
+                                Command="{x:Bind ViewModel.RefreshCommand}"
+                                IsEnabled="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                                Padding="10,6">
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE72C;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 开发者精准筛选提示条 -->
+                <Border Grid.Row="1" Margin="20,8,20,0" Padding="12,6" CornerRadius="6"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                        HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="PluginStoreDeveloperFilterBar"
+                        Visibility="{x:Bind ViewModel.HasDeveloperFilter, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE77B;" FontSize="13"
+                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock x:Uid="PluginStorePage_DeveloperFilterLabel"
+                                   Style="{ThemeResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind ViewModel.DeveloperFilter, Mode=OneWay}"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   VerticalAlignment="Center" />
+                        <Button x:Uid="PluginStorePage_ClearDeveloperFilter"
+                                AutomationProperties.AutomationId="PluginStoreClearDeveloperButton"
+                                Command="{x:Bind ViewModel.ClearDeveloperFilterCommand}"
+                                Padding="4,2" Background="Transparent" BorderThickness="0">
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE711;" FontSize="11" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- 收藏筛选下的未登录提示 -->
+                <InfoBar Grid.Row="2" Margin="20,8,20,0"
+                         AutomationProperties.AutomationId="PluginStoreBookmarkLoginInfoBar"
+                         IsOpen="{x:Bind ViewModel.ShowBookmarkedLoginHint, Mode=OneWay}"
+                         IsClosable="False"
+                         Severity="Informational"
+                         Message="{x:Bind ViewModel.BookmarkedLoginHintMessage, Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <Button x:Uid="PluginCommunity_GoToAccountButton"
+                                Command="{x:Bind ViewModel.GoToAccountPageCommand}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <ScrollViewer Grid.Row="3" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Plugins}"
+                                   AutomationProperties.AutomationId="PluginStorePluginList"
+                                   Margin="20,12,20,20">
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="models:StorePlugin">
                                 <Button Style="{ThemeResource TransparentButtonWithHover}"
                                         DataContext="{x:Bind}"
+                                        AutomationProperties.AutomationId="{x:Bind StoreCardAutomationId, Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
                                         Command="{Binding ElementName=Page, Path=ViewModel.ItemClickCommand}"
                                         CommandParameter="{x:Bind}">
-                                    <Grid Width="300" Height="120" ColumnSpacing="20" Margin="10 10" VerticalAlignment="Center">
+                                    <Grid Width="320" Height="124" ColumnSpacing="16" Margin="10 10" VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
 
                                         <!-- Logo -->
                                         <Grid Grid.Column="0" CornerRadius="10" Width="65" Height="65" VerticalAlignment="Center">
                                             <Image Source="{x:Bind Logo, Mode=OneWay, Converter={StaticResource ImagePathConverter}}"
-                                                   Stretch="UniformToFill">
-                                            </Image>
+                                                   Stretch="UniformToFill" />
                                         </Grid>
 
-                                        <Grid Grid.Column="1" Margin="0 0 10 0">
+                                        <Grid Grid.Column="1" Margin="0 0 6 0">
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="*"/>
-                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
 
-                                            <!-- Title -->
-                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}"
-                                                       Style="{ThemeResource SubtitleTextBlockStyle}"
-                                                       TextTrimming="CharacterEllipsis"/>
+                                            <!-- Title + Bookmarked Star -->
+                                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <TextBlock Grid.Column="0" Text="{x:Bind Name, Mode=OneWay}"
+                                                           Style="{ThemeResource SubtitleTextBlockStyle}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <FontIcon Grid.Column="1"
+                                                          FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                          Glyph="&#xE735;" FontSize="13" VerticalAlignment="Center"
+                                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                          Visibility="{x:Bind IsBookmarked, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            </Grid>
 
                                             <!-- Description -->
                                             <TextBlock Grid.Row="1" Text="{x:Bind DescriptionShort, Mode=OneWay}"
                                                        Style="{ThemeResource BodyTextBlockStyle}"
                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                                       Margin="0,4,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                       Margin="0,4,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-                                            <!-- 日期与下载数优先完整显示，空间不够时（如英文/日文的较长状态文本）由状态标签截断 -->
-                                            <Grid Grid.Row="2" ColumnSpacing="8">
+                                            <!-- 日期、下载数、点赞数、讨论数 + 状态标签 -->
+                                            <Grid Grid.Row="2" ColumnSpacing="6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
 
-                                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
                                                     <!-- Release Date -->
                                                     <TextBlock Text="{x:Bind ReleaseDate, Mode=OneWay, Converter={StaticResource DateTimeToStringConverter}}"
                                                                Style="{ThemeResource CaptionTextBlockStyle}"
-                                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
 
-                                                    <!-- Downloads: 所有版本下载次数之和 -->
-                                                    <StackPanel x:Uid="PluginStorePage_Downloads" Orientation="Horizontal" Spacing="4"
+                                                    <!-- Downloads -->
+                                                    <StackPanel x:Uid="PluginStorePage_Downloads" Orientation="Horizontal" Spacing="3"
                                                                 Background="Transparent">
-                                                        <FontIcon Glyph="&#xE896;" FontSize="12" VerticalAlignment="Center"
-                                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                                                        <FontIcon Glyph="&#xE896;" FontSize="11" VerticalAlignment="Center"
+                                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                                         <TextBlock Text="{x:Bind Downloads, Converter={StaticResource DownloadCountToStringConverter}}"
                                                                    Style="{ThemeResource CaptionTextBlockStyle}"
-                                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                    </StackPanel>
+
+                                                    <!-- Likes -->
+                                                    <StackPanel x:Uid="PluginStorePage_Likes" Orientation="Horizontal" Spacing="3"
+                                                                Background="Transparent">
+                                                        <FontIcon Glyph="&#xEB51;" FontSize="11" VerticalAlignment="Center"
+                                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                                  Visibility="{x:Bind IsLiked, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                                        <FontIcon Glyph="&#xEB52;" FontSize="11" VerticalAlignment="Center"
+                                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                  Visibility="{x:Bind IsLiked, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                        <TextBlock Text="{x:Bind LikesCount, Mode=OneWay, Converter={StaticResource DownloadCountToStringConverter}}"
+                                                                   Style="{ThemeResource CaptionTextBlockStyle}"
+                                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                    </StackPanel>
+
+                                                    <!-- Topics -->
+                                                    <StackPanel x:Uid="PluginStorePage_Topics" Orientation="Horizontal" Spacing="3"
+                                                                Background="Transparent">
+                                                        <FontIcon Glyph="&#xE8F2;" FontSize="11" VerticalAlignment="Center"
+                                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                        <TextBlock Text="{x:Bind TopicsCount, Mode=OneWay, Converter={StaticResource DownloadCountToStringConverter}}"
+                                                                   Style="{ThemeResource CaptionTextBlockStyle}"
+                                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
 
@@ -110,7 +213,7 @@
                                                         <TextBlock Text="{x:Bind Status, Mode=OneWay, Converter={StaticResource StorePluginStatusToTextConverter}}"
                                                                    Style="{ThemeResource CaptionTextBlockStyle}"
                                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                                   Foreground="White"/>
+                                                                   Foreground="White" />
                                                     </Border>
                                                 </Grid>
                                             </Grid>
@@ -120,25 +223,25 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout MinItemWidth="300" ItemsStretch="Fill"
-                                               MinRowSpacing="10" MinColumnSpacing="10"/>
+                            <UniformGridLayout MinItemWidth="320" ItemsStretch="Fill"
+                                               MinRowSpacing="10" MinColumnSpacing="10" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
                 </ScrollViewer>
 
                 <!-- 过滤结果为空时的提示，顺手给一个把过滤条件恢复成默认值的入口 -->
-                <StackPanel Grid.Row="1" Spacing="8" MaxWidth="320"
+                <StackPanel Grid.Row="3" Spacing="8" MaxWidth="320"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{x:Bind ViewModel.ShowEmptyHint, Mode=OneWay,
                                 Converter={StaticResource BoolToVisibilityConverter}}">
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71C;" FontSize="32"
-                              Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                              Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     <TextBlock x:Uid="PluginStorePage_NoPluginMatched"
                                Style="{ThemeResource BodyTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextAlignment="Center" TextWrapping="Wrap"/>
+                               TextAlignment="Center" TextWrapping="Wrap" />
                     <HyperlinkButton x:Uid="PluginStorePage_ResetFilter" HorizontalAlignment="Center"
-                                     Command="{x:Bind ViewModel.ResetFilterCommand}"/>
+                                     Command="{x:Bind ViewModel.ResetFilterCommand}" />
                 </StackPanel>
             </Grid>
         </NavigationView>

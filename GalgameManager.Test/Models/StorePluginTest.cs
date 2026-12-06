@@ -76,15 +76,24 @@ public class StorePluginTest
             Developer = "dev",
             DeveloperUrl = "https://example.com/dev",
             ProjectUrl = "https://example.com/project",
+            CustomProjectUrl = "https://example.com/project",
+            StoreUrl = "https://plugin.potatovn.net/plugins/" + id.ToString("D"),
             Types = (int)(PluginType.View | PluginType.Utility),
             // 总下载量含被隐藏的版本，比各个可见版本加起来大
             Downloads = 1000,
+            LikesCount = 12,
+            BookmarksCount = 5,
+            TopicsCount = 4,
+            OpenTopicsCount = 2,
+            CreatedAt = released.AddDays(-10),
+            UpdatedAt = released.AddDays(1),
             LatestVersion = new MarketPluginVersion { Version = new Version(1, 1), ReleasedAt = released },
             Versions =
             [
                 new MarketPluginVersion
                 {
-                    Version = new Version(1, 1), ReleasedAt = released, Downloads = 30, Sha256 = "abc",
+                    Version = new Version(1, 1), ReleasedAt = released, Downloads = 30, Size = 4096,
+                    Changelog = "fixed bug", Sha256 = "abc",
                     DownloadUrl = "https://example.com/1.1",
                 },
                 new MarketPluginVersion { Version = new Version(1, 0), Downloads = 20 },
@@ -103,13 +112,23 @@ public class StorePluginTest
             Assert.That(plugin.Developer, Is.EqualTo("dev"));
             Assert.That(plugin.DeveloperUrl, Is.EqualTo("https://example.com/dev"));
             Assert.That(plugin.ProjectUrl, Is.EqualTo("https://example.com/project"));
+            Assert.That(plugin.CustomProjectUrl, Is.EqualTo("https://example.com/project"));
+            Assert.That(plugin.StoreUrl, Is.EqualTo("https://plugin.potatovn.net/plugins/" + id.ToString("D")));
             Assert.That(plugin.Types, Is.EquivalentTo(new[] { PluginType.View, PluginType.Utility }));
             Assert.That(plugin.Downloads, Is.EqualTo(1000));
+            Assert.That(plugin.LikesCount, Is.EqualTo(12));
+            Assert.That(plugin.BookmarksCount, Is.EqualTo(5));
+            Assert.That(plugin.TopicsCount, Is.EqualTo(4));
+            Assert.That(plugin.OpenTopicsCount, Is.EqualTo(2));
             Assert.That(plugin.ReleaseDate, Is.EqualTo(released.ToLocalTime()));
+            Assert.That(plugin.CreatedAt, Is.EqualTo(released.AddDays(-10).ToLocalTime()));
+            Assert.That(plugin.UpdatedAt, Is.EqualTo(released.AddDays(1).ToLocalTime()));
             Assert.That(plugin.Versions.Select(v => v.Version), Is.EqualTo(new[] { new Version(1, 1), new Version(1, 0) }));
             Assert.That(plugin.Versions[0].DownloadUrl, Is.EqualTo("https://example.com/1.1"));
             Assert.That(plugin.Versions[0].ReleaseDate, Is.EqualTo(released.ToLocalTime()));
             Assert.That(plugin.Versions[0].Downloads, Is.EqualTo(30));
+            Assert.That(plugin.Versions[0].Size, Is.EqualTo(4096));
+            Assert.That(plugin.Versions[0].Changelog, Is.EqualTo("fixed bug"));
             Assert.That(plugin.Versions[0].Sha256, Is.EqualTo("abc"));
             Assert.That(plugin.Versions[1].ReleaseDate, Is.EqualTo(default(DateTime)));
         });

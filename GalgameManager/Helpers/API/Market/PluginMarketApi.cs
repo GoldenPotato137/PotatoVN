@@ -1,6 +1,4 @@
 using System.Net;
-using GalgameManager.Models;
-using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Refit;
@@ -9,6 +7,10 @@ namespace GalgameManager.Helpers.API.Market;
 
 public static class PluginMarketApi
 {
+    /// 官方插件市场站点根地址（不支持自定义插件市场）
+    public const string OfficialBaseUrl = "https://plugin.potatovn.net";
+    public static readonly Uri BaseUri = new(OfficialBaseUrl);
+
     /// 列表接口带上详细描述与全部版本，商店一次就能拿全
     public const string IncludeAll = "description,versions";
     /// 列表接口每页上限
@@ -20,18 +22,20 @@ public static class PluginMarketApi
         NullValueHandling = NullValueHandling.Ignore,
     };
 
-    public static IPluginMarketApi GetApi()
-    {
-        var apiUrl = App.GetService<IConfiguration>()["PluginOptions:MarketApi"]
-                     ?? throw new PvnException("未配置MarketApi地址"); //不应该发生
+    private static HttpClient CreateDefaultHttpClient() =>
         // 默认的HttpClient不带Accept-Encoding，服务端就不压缩；开了之后完整列表从约60KB降到约17KB
-        HttpClient client = Utils.GetDefaultHttpClient(new HttpClientHandler
+        Utils.GetDefaultHttpClient(new HttpClientHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
         }).WithApplicationJson();
-        // 接口路径以/开头，BaseAddress末尾不要再带/
-        client.BaseAddress = new Uri(apiUrl.TrimEnd('/'));
-        return RestService.For<IPluginMarketApi>(client, new RefitSettings
+
+    public static IPluginMarketApi GetApi() => GetApi(CreateDefaultHttpClient());
+
+    public static IPluginMarketApi GetApi(HttpClient httpClient)
+    {
+        // 接口路径均以/开头，BaseAddress指向站点根地址
+        httpClient.BaseAddress = BaseUri;
+        return RestService.For<IPluginMarketApi>(httpClient, new RefitSettings
         {
             ContentSerializer = new NewtonsoftJsonContentSerializer(SerializerSettings),
         });

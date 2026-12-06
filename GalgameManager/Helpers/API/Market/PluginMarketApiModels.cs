@@ -23,10 +23,18 @@ public class MarketPlugin
     [JsonProperty("developer")] public string? Developer { get; set; }
     [JsonProperty("developerUrl")] public string? DeveloperUrl { get; set; }
     [JsonProperty("projectUrl")] public string? ProjectUrl { get; set; }
+    /// 作者显式填写的项目地址（未填写时为null；ProjectUrl会自动回退到StoreUrl）
+    [JsonProperty("customProjectUrl")] public string? CustomProjectUrl { get; set; }
+    /// 插件网页商店详情页地址
+    [JsonProperty("storeUrl")] public string? StoreUrl { get; set; }
     /// 位标志，与<see cref="GalgameManager.Enums.PluginType"/>一致
     [JsonProperty("types")] public int Types { get; set; }
     /// 插件总下载量（含被隐藏的版本），比<see cref="Versions"/>加起来要大
     [JsonProperty("downloads")] public long Downloads { get; set; }
+    [JsonProperty("likesCount")] public int LikesCount { get; set; }
+    [JsonProperty("bookmarksCount")] public int BookmarksCount { get; set; }
+    [JsonProperty("topicsCount")] public int TopicsCount { get; set; }
+    [JsonProperty("openTopicsCount")] public int OpenTopicsCount { get; set; }
     [JsonProperty("createdAt")] public DateTime? CreatedAt { get; set; }
     [JsonProperty("updatedAt")] public DateTime? UpdatedAt { get; set; }
     [JsonProperty("versionCount")] public int VersionCount { get; set; }

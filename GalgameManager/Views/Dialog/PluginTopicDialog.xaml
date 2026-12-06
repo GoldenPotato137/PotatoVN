@@ -1,0 +1,110 @@
+<ContentDialog
+    x:Class="GalgameManager.Views.Dialog.PluginTopicDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:cmtkControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:converter="using:GalgameManager.Helpers.Converter"
+    xmlns:viewModels="using:GalgameManager.ViewModels"
+    DefaultButton="Primary"
+    Style="{ThemeResource DefaultContentDialogStyle}"
+    mc:Ignorable="d">
+
+    <ContentDialog.Resources>
+        <converter:UrlToImageSourceConverter x:Key="UrlToImageSourceConverter" />
+    </ContentDialog.Resources>
+
+    <ScrollViewer MaxHeight="520" Width="500"
+                  HorizontalScrollMode="Disabled"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="12" Padding="0,0,8,0">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock x:Uid="PluginTopicDialog_CategoryLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <ComboBox x:Name="CategoryComboBox"
+                              AutomationProperties.AutomationId="PluginTopicDialogCategory"
+                              HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock x:Uid="PluginTopicDialog_VersionLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBox x:Name="VersionTextBox"
+                             AutomationProperties.AutomationId="PluginTopicDialogVersion"
+                             MaxLength="40"
+                             x:Uid="PluginTopicDialog_VersionBox" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="PluginTopicDialog_TitleLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBox x:Name="TitleTextBox"
+                         AutomationProperties.AutomationId="PluginTopicDialogTitle"
+                         MaxLength="120"
+                         TextChanged="Input_TextChanged"
+                         x:Uid="PluginTopicDialog_TitleBox" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="PluginTopicDialog_BodyLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBox x:Name="BodyTextBox"
+                         AutomationProperties.AutomationId="PluginTopicDialogBody"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MaxLength="10000"
+                         MinHeight="140"
+                         MaxHeight="240"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         TextChanged="Input_TextChanged"
+                         x:Uid="PluginTopicDialog_BodyBox" />
+            </StackPanel>
+
+            <StackPanel x:Name="AttachmentsPanel" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="AddImageButton"
+                            AutomationProperties.AutomationId="PluginTopicDialogAddImageButton"
+                            Click="AddImageButton_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xEB9F;" FontSize="14" />
+                            <TextBlock x:Uid="PluginCommunity_AddScreenshot" />
+                        </StackPanel>
+                    </Button>
+                    <ProgressRing x:Name="UploadProgressRing" Width="18" Height="18" IsActive="False" Visibility="Collapsed" />
+                    <TextBlock x:Name="AttachmentHintText" Style="{ThemeResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock x:Name="UploadErrorText" Visibility="Collapsed" TextWrapping="Wrap"
+                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           Style="{ThemeResource CaptionTextBlockStyle}" />
+
+                <ItemsControl x:Name="AttachmentsList">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <cmtkControls:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:CommunityAttachmentItemViewModel">
+                            <Border CornerRadius="6" Padding="6"
+                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Image Width="40" Height="40" Stretch="UniformToFill"
+                                           Source="{x:Bind Url, Converter={StaticResource UrlToImageSourceConverter}}" />
+                                    <TextBlock Text="{x:Bind Filename}" MaxWidth="110"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                                    <Button Tag="{x:Bind}" Click="RemoveAttachmentButton_Click"
+                                            Padding="4,2" Background="Transparent" BorderThickness="0">
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE711;" FontSize="11" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

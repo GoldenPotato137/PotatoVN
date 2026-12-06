@@ -125,6 +125,7 @@ public partial class App : Application
             services.AddSingleton<ISteamService, SteamService>();
             services.AddSingleton<ISourceScanResultService, SourceScanResultService>();
             services.AddSingleton<IPluginService, PluginService>();
+            services.AddSingleton<IPluginCommunityService, PluginCommunityService>();
             // Main Bus
             services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
 
@@ -152,6 +153,8 @@ public partial class App : Application
             services.AddTransient<PlayedTimeViewModel>();
             services.AddTransient<PluginStoreViewModel>();
             services.AddTransient<PluginStorePage>();
+            services.AddTransient<PluginStoreDetailViewModel>();
+            services.AddTransient<PluginStoreDetailPage>();
             services.AddTransient<LibraryViewModel>();
             services.AddTransient<LibraryPage>();
             services.AddTransient<GalgameSourceViewModel>();

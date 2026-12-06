@@ -59,7 +59,7 @@ This section details the primary components of the GalgameManager ecosystem.
 
 ### 3.1. `GalgameManager` (Client Application - WinUI 3) - Part of `GalgameManager.sln`
 
-* **Purpose:** The main user-facing application for managing visual novels. For a more detailed knowledge base specifically for the GalgameManager client, please see `project-info-galgamemanager.md`. If you are required to build new views, please see `project-info-controls.md` to check out custom controls of this project.
+* **Purpose:** The main user-facing application for managing visual novels. For a more detailed knowledge base specifically for the GalgameManager client, please see `project-info-galgamemanager.md`. If you are required to build new views, please see `project-info-controls.md` to check out custom controls of this project. For the PotatoVN plugin market and community APIs (`https://plugin.potatovn.net`), please see `project-info-plugin-market-api.md`.
 * **Key Files/Directories to Investigate:**
   * `App.xaml.cs`: Application entry point and lifecycle management.
   * `MainWindow.xaml.cs`: Main window logic.

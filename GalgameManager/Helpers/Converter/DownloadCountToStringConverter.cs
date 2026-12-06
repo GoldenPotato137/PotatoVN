@@ -10,7 +10,12 @@ public class DownloadCountToStringConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        return value is long count ? Convert(count) : string.Empty;
+        return value switch
+        {
+            long count => Convert(count),
+            int count => Convert(count),
+            _ => string.Empty,
+        };
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) => null!; //不需要

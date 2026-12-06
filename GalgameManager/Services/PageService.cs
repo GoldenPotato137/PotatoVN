@@ -34,6 +34,7 @@ public class PageService : IPageService
         Configure<StaffViewModel, StaffPage>();
         Configure<ScanResultViewModel, ScanResultPage>();
         Configure<PluginStoreViewModel, PluginStorePage>();
+        Configure<PluginStoreDetailViewModel, PluginStoreDetailPage>();
         Configure<PluginViewModel, PluginPage>();
         Configure<PluginHostPageViewModel, PluginHostPage>();
     }

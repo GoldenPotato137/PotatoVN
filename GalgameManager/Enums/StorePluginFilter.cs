@@ -9,6 +9,7 @@ public enum StorePluginFilter
     All,                //全部
     Installed,          //已安装（含有更新的）
     UpdateAvailable,    //有更新
+    Bookmarked,         //我的收藏
 }
 
 public static class StorePluginFilterHelper
