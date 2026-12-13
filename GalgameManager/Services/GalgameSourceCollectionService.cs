@@ -66,7 +66,8 @@ public class GalgameSourceCollectionService(
         if (!AppStoragePaths.IsUpgradeUiTest)
         {
             List<GalgameSourceBase> toRemove = _galgameSources.Where(source =>
-                source is { CheckOnStart: true, SourceType: GalgameSourceType.LocalFolder } && !Directory.Exists(source.Path)).ToList();
+                source is { CheckOnStart: true, SourceType: GalgameSourceType.LocalFolder } &&
+                !Directory.Exists(source.Path) && !IsOffline(source)).ToList();
             if (toRemove.Count > 0)
             {
                 foreach (GalgameSourceBase source in toRemove)
@@ -151,7 +152,7 @@ public class GalgameSourceCollectionService(
             }
         }
         
-        foreach (GalgameSourceBase source in _galgameSources.Where(f => f.ScanOnStart)) 
+        foreach (GalgameSourceBase source in _galgameSources.Where(f => f.ScanOnStart && !IsOffline(f)))
             _ = bgTaskService.AddBgTask(new GetGalgameInSourceTask(source));
     }
     
@@ -468,9 +469,25 @@ public class GalgameSourceCollectionService(
         }
     }
 
+    // 外置硬盘也可能被 Windows 识别为固定磁盘，不能只依赖 RemoveableDrive。
+    private static bool IsOffline(GalgameSourceBase source)
+    {
+        if (source is not (ILocalGalgameSource or GalgameZipSource)) return false;
+        string? root = Path.GetPathRoot(source.Path);
+        return !string.IsNullOrEmpty(root) && !Directory.Exists(root);
+    }
+
     /// 检查某个源的游戏是否还在源中，如果不在则移出
     private Task<List<Galgame>> CheckGamesInSourceAsync(GalgameSourceBase source)
     {
+        if (IsOffline(source))
+        {
+            infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Warning,
+                "GalgameSourceCollectionService_Offline".GetLocalized(source.Path));
+            return Task.FromResult(new List<Galgame>());
+        }
+        if (!source.CheckOnStart) return Task.FromResult(new List<Galgame>());
+
         if (source is ILocalGalgameSource)
         {
             return Task.Run(async () =>
@@ -485,8 +502,6 @@ public class GalgameSourceCollectionService(
 
         if (source is GalgameZipSource)
         {
-            // 压缩库可能在可移动磁盘上，尊重其CheckOnStart设置
-            if (!source.CheckOnStart) return Task.FromResult(new List<Galgame>());
             return Task.Run(async () =>
             {
                 List<GalgameAndPath> entriesToRemove =
@@ -531,7 +546,7 @@ public class GalgameSourceCollectionService(
             {
                 IGalgameSourceService srcHandler = SourceServiceFactory.GetSourceService(source.SourceType);
                 await srcHandler.RemoveListenAsync(source); // 先移除旧有监听
-                if (source.Detect) await srcHandler.AddListenAsync(source);
+                if (source.Detect && !IsOffline(source)) await srcHandler.AddListenAsync(source);
             }
             catch (Exception e)
             {

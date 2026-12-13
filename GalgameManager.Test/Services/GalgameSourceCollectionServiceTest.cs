@@ -1,6 +1,7 @@
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Models;
+using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
 using GalgameManager.Services;
 using Moq;
@@ -86,6 +87,64 @@ public class GalgameSourceCollectionServiceTest : ServiceTestBase
         GalgameSourceBase? reloaded = service2.GetGalgameSource(GalgameSourceType.LocalFolder, path);
         Assert.That(reloaded, Is.Not.Null);
         Assert.That(reloaded!.SourceType, Is.EqualTo(GalgameSourceType.LocalFolder));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Startup_OfflineDrive_PreservesLibraryAndInstallation(bool checkOnStart)
+    {
+        string[] drives = Directory.GetLogicalDrives();
+        string? root = "ZYXWVUTSRQPONMLKJIHGFEDCBA".Select(letter => $@"{letter}:\")
+            .FirstOrDefault(path => !drives.Contains(path, StringComparer.OrdinalIgnoreCase));
+        if (root is null) Assert.Ignore("No unused drive letter available");
+
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        string path = Path.Combine(root!, "Library");
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            path, tryGetGalgame: false);
+        source.CheckOnStart = checkOnStart;
+        source.ScanOnStart = true;
+        Galgame game = new("Game");
+        GalgameAndPath entry = service.MoveInNoOperate(source, game, Path.Combine(path, "Game"))!;
+        GalgameCollectionService.Setup(x => x.GetGalgameFromUuid(game.Uuid))
+            .Returns(() => new Galgame("Game") { Uuid = game.Uuid });
+
+        GalgameSourceCollectionService restarted = await CreateInitializedServiceAsync();
+        await restarted.StartAsync();
+        GalgameSourceBase? reloaded = restarted.GetGalgameSourceFromId(source.Id);
+        Assert.That(reloaded, Is.Not.Null);
+        Assert.That(reloaded!.Galgames.Single().EntryId, Is.EqualTo(entry.EntryId));
+        BgTaskService.Verify(x => x.AddBgTask(It.IsAny<GetGalgameInSourceTask>()), Times.Never);
+
+        GalgameSourceCollectionService next = await CreateInitializedServiceAsync();
+        Assert.That(next.GetGalgameSourceFromId(source.Id)?.Galgames.Single().EntryId, Is.EqualTo(entry.EntryId));
+    }
+
+    [TestCase(true, 0)]
+    [TestCase(false, 1)]
+    public async Task Startup_MissingGameOnOnlineDrive_RespectsCheckOnStart(bool checkOnStart, int expected)
+    {
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        string path = CreateDir("library");
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            path, tryGetGalgame: false);
+        source.CheckOnStart = checkOnStart;
+        service.MoveInNoOperate(source, new Galgame("Game"), Path.Combine(path, "missing"));
+
+        await service.StartAsync();
+        Assert.That(source.Galgames, Has.Count.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task InitAsync_DeletedLibraryOnOnlineDrive_StillRemovesLibrary()
+    {
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            Path.Combine(TestDir, "missing"), tryGetGalgame: false);
+        source.CheckOnStart = true;
+        service.Save(source);
+        GalgameSourceCollectionService restarted = await CreateInitializedServiceAsync();
+        Assert.That(restarted.GetGalgameSourceFromId(source.Id), Is.Null);
     }
 
     // 验证安装条目的移入/移出：移入时双向挂接到game.Sources与source.Galgames，移出后双向解除，并通知IGalgameCollectionService保存该游戏
