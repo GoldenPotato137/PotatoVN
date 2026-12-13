@@ -151,7 +151,8 @@ public record struct GamePortablePath
         return path;
     }
 
-    public GamePortablePath? Relocated(string newBasePath) => Create(ToPath(), Mapping with
+    // Expand the game-root token against the new installation, not the previous drive.
+    public GamePortablePath? Relocated(string newBasePath) => Create(ToDisplay(), Mapping with
     {
         Root = newBasePath,
     });

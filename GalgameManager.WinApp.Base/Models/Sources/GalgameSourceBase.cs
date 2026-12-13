@@ -31,6 +31,8 @@ public abstract partial class GalgameSourceBase : ObservableObject, IDisplayable
 
     [BsonIgnore] [JsonIgnore] public string Url => CalcUrl(SourceType, Path);
     public string Path { get; set; } = "";
+    // Windows volume GUIDs are local to this machine. Keep in LiteDB, not in exported libraries.
+    [JsonIgnore] public string? VolumeId { get; set; }
     [BsonIgnore] [JsonIgnore] public ExUri PathUri => new (Path);
     public abstract GalgameSourceType SourceType { get; }
     [ObservableProperty] private bool _scanOnStart;

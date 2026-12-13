@@ -199,6 +199,13 @@ public class ActivationService : IActivationService
         await _sidebarService.InitAsync();
         await _galgameCollectionService.StartAsync();
         await _galgameFolderCollectionService.StartAsync();
+        if (App.MainWindow is { } window)
+        {
+            LibraryDriveMonitor monitor = new(window.GetWindowHandle(), _galgameFolderCollectionService.RefreshDrivesAsync,
+                e => _infoService.DeveloperEvent(e: e));
+            App.OnAppClosing += monitor.Dispose;
+            await _galgameFolderCollectionService.RefreshDrivesAsync();
+        }
         var activateWindow = !IsRestart();
         if (activationArgs is AppActivationArguments { Kind: ExtendedActivationKind.StartupTask })
             activateWindow = !await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);

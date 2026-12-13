@@ -28,10 +28,10 @@ public class GetGalgameInSourceTask : BgTaskBase
         return Task.CompletedTask;
     }
 
-    protected override Task RunInternal()
+    protected override async Task RunInternal()
     {
-        if (_galgameFolderSource is null || _galgameFolderSource.IsRunning)
-            return Task.CompletedTask;
+        if (_galgameFolderSource is null || _galgameFolderSource.IsRunning || LibraryVolume.IsOffline(_galgameFolderSource))
+            return;
         ILocalSettingsService localSettings = App.GetService<ILocalSettingsService>();
         GalgameCollectionService galgameService = (App.GetService<IGalgameCollectionService>() as GalgameCollectionService)!;
         ISourceScanResultService sourceScanResultService = App.GetService<ISourceScanResultService>(); // Placeholder for now
@@ -44,16 +44,20 @@ public class GetGalgameInSourceTask : BgTaskBase
             ScanTime = DateTime.Now,
         };
         
-        return Task.Run((async Task () =>
+        _galgameFolderSource.IsRunning = true;
+        try { await Task.Run(ScanAsync); }
+        finally { _galgameFolderSource.IsRunning = false; }
+
+        async Task ScanAsync()
         {
             var ignoreFetchResult = await localSettings.ReadSettingAsync<bool>(KeyValues.IgnoreFetchResult);
 
-            _galgameFolderSource.IsRunning = true;
             var cnt = 0;
             ChangeProgress(0, 1, "GalgameFolder_GetGalInFolder_GettingPaths".GetLocalized());
             HashSet<ExUri> dontScanPath = new(_galgameFolderSource.DontScanPath.Select(p => new ExUri(p)));
             await foreach (var (path, l) in  _galgameFolderSource.ScanAllGalgames()) 
             {
+                if (!LibraryVolume.Matches(_galgameFolderSource)) return;
                 PathScanResultItem itemResult = new() { Path = path ?? "N/A" };
                 if (path == null || dontScanPath.Contains(new ExUri(path)))
                 {
@@ -96,13 +100,12 @@ public class GetGalgameInSourceTask : BgTaskBase
             ChangeProgress(1, 1, "GalgameFolder_GetGalInFolder_Done".GetLocalized(cnt, _galgameFolderSource.Name), notify);
             EventAction = () => navigationService.NavigateTo(typeof(ScanResultViewModel).FullName!, scanResult.SourceId);
             EventActionText = "GetGalgameInFolderTask_CheckResult".GetLocalized();
-            _galgameFolderSource.IsRunning = false;
             if (App.MainWindow is null && await localSettings.ReadSettingAsync<bool>(KeyValues.NotifyWhenGetGalgameInFolder))
             {
                 App.SystemTray?.ShowNotification(nameof(NotificationIcon.Info), 
                     "GalgameFolder_GetGalInFolder_Done".GetLocalized(cnt, _galgameFolderSource.Name));
             }
-        })!);
+        }
     }
 
     public override bool OnSearch(string key) => _galgameSourceUrl.Contains(key);

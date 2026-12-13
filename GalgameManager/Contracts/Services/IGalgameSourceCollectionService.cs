@@ -33,6 +33,9 @@ public interface IGalgameSourceCollectionService
     /// </summary>
     Task StartAsync();
 
+    /// 设备变更后重新检查本地库，不执行删除操作。
+    Task RefreshDrivesAsync();
+
     /// <summary>
     /// 获取所有Source列表的引用，<b>只读</b>
     /// </summary>

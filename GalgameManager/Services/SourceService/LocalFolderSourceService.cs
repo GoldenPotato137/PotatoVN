@@ -1,4 +1,5 @@
 ﻿using System.Web;
+using System.Collections.Concurrent;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using GalgameManager.Contracts.Services;
@@ -14,7 +15,7 @@ namespace GalgameManager.Services;
 
 public class LocalFolderSourceService : IGalgameSourceService
 {
-    private readonly Dictionary<GalgameFolderSource, FileSystemWatcher> _watchers = new();
+    private readonly ConcurrentDictionary<GalgameFolderSource, FileSystemWatcher> _watchers = new();
     private readonly IInfoService _infoService;
     private readonly IFileService _fileService;
 
@@ -209,10 +210,20 @@ public class LocalFolderSourceService : IGalgameSourceService
         FileSystemWatcher watcher = new(folderSource.Path);
         watcher.NotifyFilter = NotifyFilters.DirectoryName;
         watcher.Filter = "*";
-        watcher.EnableRaisingEvents = true;
-        if (folderSource.DetectFolderAdd) watcher.Created += OnFolderCreated;
-        if (folderSource.DetectFolderRemove) watcher.Deleted += OnFolderDelete;
-        _watchers.Add(folderSource, watcher);
+        if (folderSource.DetectFolderAdd) watcher.Created += (_, e) => OnFolderCreated(folderSource, watcher, e);
+        if (folderSource.DetectFolderRemove) watcher.Deleted += (_, e) => OnFolderDelete(folderSource, watcher, e);
+        if (!_watchers.TryAdd(folderSource, watcher))
+        {
+            watcher.Dispose();
+            return;
+        }
+        try { watcher.EnableRaisingEvents = true; }
+        catch
+        {
+            _watchers.TryRemove(folderSource, out _);
+            watcher.Dispose();
+            throw;
+        }
         await Task.CompletedTask;
     }
 
@@ -220,11 +231,7 @@ public class LocalFolderSourceService : IGalgameSourceService
     {
         if (source is not GalgameFolderSource folderSource) 
             throw new ArgumentException($"source {source.Path} is not GalgameFolderSource");
-        if (_watchers.TryGetValue(folderSource, out FileSystemWatcher? watcher))
-        {
-            watcher.Dispose();
-            _watchers.Remove(folderSource);
-        }
+        if (_watchers.TryRemove(folderSource, out FileSystemWatcher? watcher)) watcher.Dispose();
         await Task.CompletedTask;
     }
 
@@ -279,13 +286,19 @@ public class LocalFolderSourceService : IGalgameSourceService
         return root is null ? null : new DriveInfo(root);
     }
 
-    private void OnFolderCreated(object sender, FileSystemEventArgs e)
+    // A queued event from a previous mount must not modify the library.
+    private bool IsCurrent(GalgameFolderSource source, FileSystemWatcher watcher) =>
+        _watchers.TryGetValue(source, out FileSystemWatcher? current) && current == watcher &&
+        Directory.Exists(source.Path) && LibraryVolume.Matches(source);
+
+    private void OnFolderCreated(GalgameFolderSource folder, FileSystemWatcher watcher, FileSystemEventArgs e)
     {
         if (!Directory.Exists(e.FullPath)) return;
         UiThreadInvokeHelper.Invoke(async () =>
         {
             try
             {
+                if (!IsCurrent(folder, watcher)) return;
                 IGalgameCollectionService gameService = App.GetService<IGalgameCollectionService>();
                 await gameService.AddGameAsync(GalgameSourceType.LocalFolder, e.FullPath, true, false);
                 _infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Success,
@@ -299,24 +312,12 @@ public class LocalFolderSourceService : IGalgameSourceService
         });
     }
 
-    private async void OnFolderDelete(object sender, FileSystemEventArgs e)
+    private async void OnFolderDelete(GalgameFolderSource source, FileSystemWatcher watcher, FileSystemEventArgs e)
     {
         try
         {
-            DirectoryInfo? sourceDir = new DirectoryInfo(e.FullPath).Parent;
-            if (sourceDir is null)
-            {
-                Log($"Failed to get parent directory of {e.FullPath}", InfoBarSeverity.Warning);
-                return;
-            }
+            if (!IsCurrent(source, watcher) || Directory.Exists(e.FullPath)) return;
             IGalgameSourceCollectionService sourceService = App.GetService<IGalgameSourceCollectionService>();
-            GalgameSourceBase? source =
-                sourceService.GetGalgameSource(GalgameSourceType.LocalFolder, sourceDir.FullName);
-            if (source is null)
-            {
-                Log($"Failed to get source from {sourceDir.FullName}");
-                return;
-            }
 
             GalgameAndPath? game = source.Galgames.FirstOrDefault(g => Utils.ArePathsEqual(g.Path, e.FullPath));
             if (game is null)
