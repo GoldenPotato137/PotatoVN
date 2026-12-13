@@ -1,5 +1,6 @@
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
@@ -118,6 +119,99 @@ public class GalgameSourceCollectionServiceTest : ServiceTestBase
 
         GalgameSourceCollectionService next = await CreateInitializedServiceAsync();
         Assert.That(next.GetGalgameSourceFromId(source.Id)?.Galgames.Single().EntryId, Is.EqualTo(entry.EntryId));
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task RefreshDrives_OnlyRestoresEnabledFeaturesOnce(bool watch, bool scan)
+    {
+        Mock<IGalgameSourceService> listener = new();
+        SourceServiceFactory.SetResolverForTest(_ => listener.Object);
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        string path = CreateDir("library");
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            path, tryGetGalgame: false);
+        string? original = source.VolumeId;
+        source.Detect = watch;
+        source.ScanOnStart = scan;
+        GalgameAndPath entry = service.MoveInNoOperate(source, new Galgame("Game"), CreateDir("library/game"))!;
+        listener.Invocations.Clear();
+        int changes = 0;
+        service.OnSourceChanged += () => changes++;
+
+        // The path still exists, but the drive letter now belongs to another volume.
+        source.VolumeId = "different-volume";
+        await service.RefreshDrivesAsync();
+        await service.RefreshDrivesAsync();
+        listener.Verify(s => s.RemoveListenAsync(source), Times.Once);
+        listener.Verify(s => s.AddListenAsync(source), Times.Never);
+        BgTaskService.Verify(s => s.AddBgTask(It.IsAny<GetGalgameInSourceTask>()), Times.Never);
+
+        source.VolumeId = original;
+        await Task.WhenAll(service.RefreshDrivesAsync(), service.RefreshDrivesAsync());
+        listener.Verify(s => s.AddListenAsync(source), watch ? Times.Once() : Times.Never());
+        BgTaskService.Verify(s => s.AddBgTask(It.IsAny<GetGalgameInSourceTask>()), scan ? Times.Once() : Times.Never());
+        Assert.That(changes, Is.EqualTo(2));
+        Assert.That(source.Galgames.Single(), Is.SameAs(entry));
+    }
+
+    [Test]
+    public async Task Startup_WrongVolumeWithMatchingFolder_PreservesBindingAndSkipsScan()
+    {
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        string path = CreateDir("library");
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            path, tryGetGalgame: false);
+        source.VolumeId = "other-volume";
+        source.ScanOnStart = true;
+        Galgame game = new("Game");
+        service.MoveInNoOperate(source, game, Path.Combine(path, "missing-game"));
+        GalgameCollectionService.Setup(x => x.GetGalgameFromUuid(game.Uuid)).Returns(game);
+
+        GalgameSourceCollectionService restarted = await CreateInitializedServiceAsync();
+        await restarted.StartAsync();
+        await restarted.RefreshDrivesAsync();
+
+        GalgameSourceBase reloaded = restarted.GetGalgameSourceFromId(source.Id)!;
+        Assert.That(reloaded.VolumeId, Is.EqualTo("other-volume"));
+        Assert.That(reloaded.Galgames, Has.Count.EqualTo(1));
+        BgTaskService.Verify(s => s.AddBgTask(It.IsAny<GetGalgameInSourceTask>()), Times.Never);
+    }
+
+    [Test]
+    public async Task RefreshDrives_KnownVolumeChangesLetter_RebasesOnlyThatLibrary()
+    {
+        GalgameSourceCollectionService service = await CreateInitializedServiceAsync();
+        string path = CreateDir("library");
+        GalgameSourceBase source = await service.AddGalgameSourceAsync(GalgameSourceType.LocalFolder,
+            path, tryGetGalgame: false);
+        if (source.VolumeId is null) Assert.Ignore("Test directory has no local volume GUID");
+        string? unused = "ZYXWVUTSRQPONMLKJIHGFEDCBA".Select(letter => $@"{letter}:\")
+            .FirstOrDefault(root => !Directory.GetLogicalDrives().Contains(root, StringComparer.OrdinalIgnoreCase));
+        if (unused is null) Assert.Ignore("No unused drive letter available");
+        source.Path = unused + path[3..];
+        string oldGame = Path.Combine(source.Path, "game");
+        string gamePath = CreateDir(Path.Combine("library", "game"));
+        string outside = Path.Combine(TestDir, "other.txt");
+        GalgameAndPath entry = service.MoveInNoOperate(source, new Galgame("Game"), oldGame,
+            new LocalInstallationConfig
+            {
+                ExePath = Path.Combine(oldGame, "game.exe"),
+                TextPath = outside,
+                DetectedSavePath = GamePortablePath.Create(Path.Combine(oldGame, "save"), oldGame)
+            })!;
+        source.DontScanPath.Add(Path.Combine(source.Path, "ignored"));
+
+        await service.RefreshDrivesAsync();
+
+        Assert.That(source.Path, Is.EqualTo(path).IgnoreCase);
+        Assert.That(entry.Path, Is.EqualTo(gamePath).IgnoreCase);
+        Assert.That(entry.LocalConfig!.ExePath, Is.EqualTo(Path.Combine(gamePath, "game.exe")).IgnoreCase);
+        Assert.That(entry.LocalConfig.TextPath, Is.EqualTo(outside));
+        Assert.That(entry.LocalConfig.DetectedSavePath?.ToPath(), Is.EqualTo(Path.Combine(gamePath, "save")).IgnoreCase);
+        Assert.That(source.DontScanPath.Single(), Is.EqualTo(Path.Combine(path, "ignored")).IgnoreCase);
     }
 
     [TestCase(true, 0)]

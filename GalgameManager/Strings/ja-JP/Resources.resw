@@ -4633,6 +4633,6 @@
     <value>返信を編集</value>
   </data>
   <data name="GalgameSourceCollectionService_Offline" xml:space="preserve">
-    <value>{0} のドライブにアクセスできません。ライブラリとゲームの記録は保持されています。ドライブを再接続して PotatoVN を再起動してください。</value>
+    <value>{0} のドライブにアクセスできません。記録は保持されています。元のドライブを再接続すると、ライブラリを自動的に確認します。</value>
   </data>
 </root>

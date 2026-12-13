@@ -4704,6 +4704,6 @@ Open the log folder now?</value>
     <value>Edit reply</value>
   </data>
   <data name="GalgameSourceCollectionService_Offline" xml:space="preserve">
-    <value>The drive for {0} is unavailable. Your library and game records have been preserved. Reconnect the drive and restart PotatoVN.</value>
+    <value>The drive for {0} is unavailable. Your records are preserved. PotatoVN will check the library again when you reconnect the original drive.</value>
   </data>
 </root>

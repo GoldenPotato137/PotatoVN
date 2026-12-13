@@ -79,7 +79,8 @@ public sealed class GameLaunchService(
             return;
         }
 
-        if (!Directory.Exists(installation.Path))
+        if (!Directory.Exists(installation.Path) ||
+            (installation.Source is { } source && !LibraryVolume.Matches(source)))
         {
             infoService.Info(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error,
                 "MultiInstall_PathUnavailable".GetLocalized(installation.Path));

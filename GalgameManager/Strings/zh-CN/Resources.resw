@@ -5505,6 +5505,6 @@
     <value>编辑回复</value>
   </data>
   <data name="GalgameSourceCollectionService_Offline" xml:space="preserve">
-    <value>游戏库 {0} 所在的驱动器不可用，已保留库和游戏记录。请重新连接驱动器后重启 PotatoVN。</value>
+    <value>游戏库 {0} 所在的驱动器不可用。记录已保留，重新连接原驱动器后会自动检查此库。</value>
   </data>
 </root>

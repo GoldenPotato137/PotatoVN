@@ -11,6 +11,7 @@ using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using Newtonsoft.Json;
+using static GalgameManager.Helpers.LibraryVolume;
 
 namespace GalgameManager.Services;
 
@@ -26,6 +27,9 @@ public class GalgameSourceCollectionService(
     public event Action<Galgame>? GalgameMoved;
 
     private ObservableCollection<GalgameSourceBase> _galgameSources = new();
+    private readonly HashSet<Guid> _offline = [];
+    private readonly SemaphoreSlim _refreshLock = new(1);
+    private readonly SemaphoreSlim _watcherLock = new(1);
 
     private readonly List<JsonConverter> _converters =
     [
@@ -45,6 +49,7 @@ public class GalgameSourceCollectionService(
         LocalSettingStatus settingStatus = await localSettingsService.ReadSettingAsync<LocalSettingStatus>
             (KeyValues.DataStatus, true) ?? new();
         await LiteDbUpgrade(settingStatus);
+        _offline.Clear();
         LoadData();
         await SourceUpgradeAsync(settingStatus);
         await VirtualSourceUpgrade(settingStatus);
@@ -93,6 +98,7 @@ public class GalgameSourceCollectionService(
         // 添加监听变动检测
         foreach (GalgameSourceBase s in _galgameSources)
         {
+            TrackVolume(s);
             s.DetectChanged += DetectionChanged;
             DetectionChanged(s); // 手动触发一次，挂上监听（如果这个库之前有设置监听需求）
         }
@@ -152,7 +158,7 @@ public class GalgameSourceCollectionService(
             }
         }
         
-        foreach (GalgameSourceBase source in _galgameSources.Where(f => f.ScanOnStart && !IsOffline(f)))
+        foreach (GalgameSourceBase source in _galgameSources.Where(f => f.ScanOnStart && !_offline.Contains(f.Id) && !IsOffline(f)))
             _ = bgTaskService.AddBgTask(new GetGalgameInSourceTask(source));
     }
     
@@ -227,6 +233,7 @@ public class GalgameSourceCollectionService(
         }
         
         CalcSubSources();
+        TrackVolume(galgameSource);
         galgameSource.DetectChanged += DetectionChanged;
         DetectionChanged(galgameSource); // 手动触发一次，挂上监听
         UiThreadInvokeHelper.Invoke(() => OnSourceChanged?.Invoke());
@@ -291,6 +298,8 @@ public class GalgameSourceCollectionService(
             _galgameSources.Remove(sourceToDelete);
             _dbSet.Delete(sourceToDelete.Id);
             sourceToDelete.Detect = false;
+            sourceToDelete.DetectChanged -= DetectionChanged;
+            _offline.Remove(sourceToDelete.Id);
             OnSourceDeleted?.Invoke(sourceToDelete);
         }
 
@@ -469,12 +478,88 @@ public class GalgameSourceCollectionService(
         }
     }
 
-    // 外置硬盘也可能被 Windows 识别为固定磁盘，不能只依赖 RemoveableDrive。
-    private static bool IsOffline(GalgameSourceBase source)
+    private void TrackVolume(GalgameSourceBase source)
     {
-        if (source is not (ILocalGalgameSource or GalgameZipSource)) return false;
-        string? root = Path.GetPathRoot(source.Path);
-        return !string.IsNullOrEmpty(root) && !Directory.Exists(root);
+        if (source is not (ILocalGalgameSource or GalgameZipSource)) return;
+        if (IsOffline(source) || !Directory.Exists(source.Path)) _offline.Add(source.Id);
+        else if (source.VolumeId is null && GetId(source.Path) is { } id)
+        {
+            source.VolumeId = id;
+            Save(source);
+        }
+    }
+
+    public async Task RefreshDrivesAsync()
+    {
+        await _refreshLock.WaitAsync();
+        try
+        {
+            bool changed = false;
+            GalgameSourceBase[] sources = _galgameSources.Where(s =>
+                s is ILocalGalgameSource or GalgameZipSource && Path.GetPathRoot(s.Path) is { Length: 3 }).ToArray();
+            foreach (GalgameSourceBase source in sources)
+            {
+                if (!_galgameSources.Contains(source)) continue;
+                try
+                {
+                    if (await Task.Run(() => IsOffline(source)))
+                    {
+                        if (!_galgameSources.Contains(source)) continue;
+                        if (_offline.Add(source.Id))
+                        {
+                            changed = true;
+                            await UpdateListenerAsync(source);
+                        }
+                        string? mount = await Task.Run(() => FindMount(source));
+                        if (mount is null || !_galgameSources.Contains(source) || source.IsRunning ||
+                            GetGalgameSource(source.SourceType, mount) is not null ||
+                            !string.Equals(source.VolumeId, GetId(mount), StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        RebaseLibrary(source, mount);
+                    }
+
+                    if (!_offline.Contains(source.Id) || !Directory.Exists(source.Path) || IsOffline(source)) continue;
+                    TrackVolume(source);
+                    await UpdateListenerAsync(source);
+                    if (!_galgameSources.Contains(source) || IsOffline(source)) continue;
+                    _offline.Remove(source.Id);
+                    changed = true;
+                    if (source.ScanOnStart && !source.IsRunning)
+                        _ = bgTaskService.AddBgTask(new GetGalgameInSourceTask(source));
+                }
+                catch (Exception e)
+                {
+                    infoService.DeveloperEvent(e: e);
+                }
+            }
+            if (changed) OnSourceChanged?.Invoke();
+        }
+        finally { _refreshLock.Release(); }
+    }
+
+    // Only change stored paths. No game or save files move on disk.
+    private void RebaseLibrary(GalgameSourceBase source, string mount)
+    {
+        string oldRoot = Path.GetPathRoot(source.Path)!;
+        string newRoot = Path.GetPathRoot(mount)!;
+        string Rebase(string path) => path.StartsWith(oldRoot, StringComparison.OrdinalIgnoreCase)
+            ? newRoot + path[oldRoot.Length..] : path;
+
+        var moves = source.Galgames.Where(e => e.Path.StartsWith(oldRoot, StringComparison.OrdinalIgnoreCase)).Select(entry =>
+        {
+            string path = Rebase(entry.Path);
+            return (Entry: entry, Path: path, Config: entry.LocalConfig?.Relocated(entry.Path, path));
+        }).ToList();
+        foreach (var move in moves)
+        {
+            move.Entry.LocalConfig = move.Config;
+            move.Entry.Path = move.Path;
+        }
+        source.DontScanPath = source.DontScanPath.Select(Rebase).ToList();
+        if (source.ImagePath is { } image) source.ImagePath = Rebase(image);
+        source.Path = mount;
+        Save(source);
+        CalcSubSources();
     }
 
     /// 检查某个源的游戏是否还在源中，如果不在则移出
@@ -538,22 +623,23 @@ public class GalgameSourceCollectionService(
 
     #region DETECTION SOURCE CHANGE
 
-    private void DetectionChanged(GalgameSourceBase source)
+    private async void DetectionChanged(GalgameSourceBase source)
     {
-        Task.Run(async () =>
+        try { await UpdateListenerAsync(source); }
+        catch (Exception e) { infoService.DeveloperEvent(e: e); }
+    }
+
+    private async Task UpdateListenerAsync(GalgameSourceBase source)
+    {
+        await _watcherLock.WaitAsync();
+        try
         {
-            try
-            {
-                IGalgameSourceService srcHandler = SourceServiceFactory.GetSourceService(source.SourceType);
-                await srcHandler.RemoveListenAsync(source); // 先移除旧有监听
-                if (source.Detect && !IsOffline(source)) await srcHandler.AddListenAsync(source);
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e);
-                throw;
-            }
-        });
+            IGalgameSourceService handler = SourceServiceFactory.GetSourceService(source.SourceType);
+            await handler.RemoveListenAsync(source);
+            if (source.Detect && !IsOffline(source) && Directory.Exists(source.Path))
+                await handler.AddListenAsync(source);
+        }
+        finally { _watcherLock.Release(); }
     }
 
     #endregion
