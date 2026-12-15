@@ -218,10 +218,18 @@ public class MixedPhraser : IGalInfoPhraser, IGalCharacterPhraser, IGalStaffPars
         {
             result.ImageUrl = GetValue<string>(metas, nameof(Galgame.ImageUrl),
                 meta => CheckStr(meta.ImageUrl), null!);
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(result.ImageUrl))
+                seen.Add(result.ImageUrl);
             foreach (RssType type in _data.Order.ImageUrlOrder)
-                if (metas.TryGetValue(type, out Galgame? tmp) && !string.IsNullOrEmpty(tmp?.ImageUrl))
+                if (metas.TryGetValue(type, out Galgame? tmp) && !string.IsNullOrEmpty(tmp?.ImageUrl) &&
+                    seen.Add(tmp.ImageUrl))
                     result.AlternateImageUrls.Add(tmp.ImageUrl);
-            result.AlternateImageUrls.Remove(result.ImageUrl);
+            foreach (RssType type in _data.Order.ImageUrlOrder)
+                if (metas.TryGetValue(type, out Galgame? tmp) && tmp is not null)
+                    foreach (var alt in tmp.AlternateImageUrls)
+                        if (!string.IsNullOrEmpty(alt) && seen.Add(alt))
+                            result.AlternateImageUrls.Add(alt);
         }
         // release date
         if (_data.Enabled.ReleaseDateEnabled)

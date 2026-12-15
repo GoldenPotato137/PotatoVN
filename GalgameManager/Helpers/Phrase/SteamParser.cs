@@ -11,6 +11,7 @@ namespace GalgameManager.Helpers.Phrase;
 
 public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, IGalHeadersParser
 {
+    private const string SteamStoreAssetsHost = "https://shared.akamai.steamstatic.com/store_item_assets/";
     private readonly string _lang;
     private readonly HttpClient _httpClient;
     private readonly ISteamStoreApi _storeApi;
@@ -21,6 +22,13 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
         _httpClient = Utils.GetDefaultHttpClient();
         _httpClient.BaseAddress = new Uri("https://api.steampowered.com");
         _storeApi = SteamAPi.GetStoreApi();
+    }
+
+    public SteamParser(string lang, HttpClient httpClient, ISteamStoreApi storeApi)
+    {
+        _lang = lang;
+        _httpClient = httpClient;
+        _storeApi = storeApi;
     }
 
     public async Task<Galgame?> GetGalgameInfo(Galgame galgame)
@@ -45,12 +53,14 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
             return null;
 
         SteamAppDetailDataDto data = rsp.Data;
+        SteamStoreAssets? assets = await TryGetStoreAssetsAsync(appId.Value);
+        List<string> coverUrls = BuildCoverCandidates(appId.Value, assets, data.HeaderImage);
         Galgame result = new()
         {
             RssType = RssType.Steam,
             Name = data.Name ?? string.Empty,
             Description = data.DetailedDescription ?? string.Empty,
-            ImageUrl = data.HeaderImage,
+            ImageUrl = coverUrls.FirstOrDefault(),
             Developer = data.Developers is { Count: > 0 } ? data.Developers[0] : Galgame.DefaultString,
             ReleaseDate = DateTimeExtensions.ToDateTime(data.ReleaseDate?.Date ?? string.Empty),
             Tags = new ObservableCollection<string>(data.Genres?.Select(g => g.Description ?? string.Empty) ?? []),
@@ -59,12 +69,13 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
                 [(int)GetPhraseType()] = appId.ToString(),
             },
         };
+        for (var i = 1; i < coverUrls.Count; i++)
+            result.AlternateImageUrls.Add(coverUrls[i]);
         result.ChineseName = result.Name;
         result.OriginalName = result.Name;
         // 清理描述里面的HTML标签
         result.Description = Utils.CleanHtmlTags(result.Description.Value ?? string.Empty);
         result.LastFetchInfoTime = DateTime.Now;
-        result.ImageUrl = $"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_600x900.jpg";
         return result;
     }
 
@@ -109,11 +120,76 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
             rsp.Data is null)
             return [];
 
-        // If we reached here, the AppId is considered valid, so construct the cover URL
-        return [$"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_600x900.jpg"];
+        SteamStoreAssets? assets = await TryGetStoreAssetsAsync(appId.Value);
+        return BuildCoverCandidates(appId.Value, assets, rsp.Data.HeaderImage, includeLegacyFallback: false);
     }
 
     #region private helpers
+
+    private sealed record SteamStoreAssets(string AssetUrlFormat, string? LibraryCapsule, string? Header);
+
+    private async Task<SteamStoreAssets?> TryGetStoreAssetsAsync(int appId)
+    {
+        try
+        {
+            var inputJson =
+                $"{{\"ids\":[{{\"appid\":{appId}}}],\"context\":{{\"country_code\":\"US\"}},\"data_request\":{{\"include_assets\":true}}}}";
+            var url = $"https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={Uri.EscapeDataString(inputJson)}";
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(8));
+            var json = await _httpClient.GetStringAsync(url, cts.Token);
+            JToken? assets = JObject.Parse(json)["response"]?["store_items"]?.FirstOrDefault()?["assets"];
+            var format = assets?["asset_url_format"]?.ToObject<string>();
+            if (string.IsNullOrWhiteSpace(format)) return null;
+            return new SteamStoreAssets(
+                format,
+                assets!["library_capsule"]?.ToObject<string>(),
+                assets["header"]?.ToObject<string>());
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? ResolveAssetUrl(string? assetUrlFormat, string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return null;
+        if (Uri.TryCreate(fileName, UriKind.Absolute, out _)) return fileName;
+        if (string.IsNullOrWhiteSpace(assetUrlFormat) ||
+            !assetUrlFormat.Contains("${FILENAME}", StringComparison.Ordinal))
+            return null;
+        var resolved = assetUrlFormat.Replace("${FILENAME}", fileName.TrimStart('/'));
+        return Uri.TryCreate(resolved, UriKind.Absolute, out _)
+            ? resolved
+            : $"{SteamStoreAssetsHost}{resolved.TrimStart('/')}";
+    }
+
+    private static List<string> BuildCoverCandidates(int appId, SteamStoreAssets? assets, string? headerImage,
+        bool includeLegacyFallback = true)
+    {
+        var legacyUrl = $"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_600x900.jpg";
+        var capsuleUrl = ResolveAssetUrl(assets?.AssetUrlFormat, assets?.LibraryCapsule);
+        var headerUrl = !string.IsNullOrWhiteSpace(headerImage)
+            ? headerImage
+            : ResolveAssetUrl(assets?.AssetUrlFormat, assets?.Header);
+
+        string?[] ordered = (capsuleUrl, assets) switch
+        {
+            (not null, not null) when assets.LibraryCapsule!.Contains('/') =>
+                includeLegacyFallback ? [capsuleUrl, legacyUrl, headerUrl] : [capsuleUrl, headerUrl],
+            (not null, _) =>
+                includeLegacyFallback ? [legacyUrl, capsuleUrl, headerUrl] : [capsuleUrl, headerUrl],
+            (null, not null) =>
+                includeLegacyFallback ? [headerUrl, legacyUrl] : [headerUrl],
+            _ => [legacyUrl, headerUrl],
+        };
+
+        return ordered
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Select(u => u!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     private static int? TryParseId(Galgame gal)
     {
