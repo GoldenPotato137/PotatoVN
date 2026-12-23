@@ -17,10 +17,15 @@ public partial class GalgameCollectionService
     {
         IGalgameSourceService sourceService = SourceServiceFactory.GetSourceService(sourceType);
         Galgame? meta = null;
+        var loadedFromSidecar = false;
         // 尝试从本地获取游戏信息
         try
         {
-            if (sourceType is not GalgameSourceType.Virtual) meta = await sourceService.LoadMetaAsync(path);
+            if (sourceType is not GalgameSourceType.Virtual)
+            {
+                meta = await sourceService.LoadMetaAsync(path);
+                loadedFromSidecar = meta is not null;
+            }
         }
         catch (Exception)
         {
@@ -40,10 +45,11 @@ public partial class GalgameCollectionService
             _infoService.Log(msg:$"Failed on parsing galgame info for {e}");
         }
         
-        // 检查该游戏是否已经存在
-        if (GetGalgameFromUid(meta.Uid) is { } existGame)
+        // 检查该游戏是否已经存在：若来自 .PotatoVN 侧车，优先按 Uuid 精准认回（解决移动/改名后失联与重复）
+        Galgame? existGameByUuid = loadedFromSidecar ? GetGalgameFromUuid(meta.Uuid) : null;
+        if ((existGameByUuid ?? GetGalgameFromUid(meta.Uid)) is { } existGame)
         {
-            if (existGame.Uid.GetMatchKind(meta.Uid) == GalgameUidMatchKind.NameOnly)
+            if (existGameByUuid is null && existGame.Uid.GetMatchKind(meta.Uid) == GalgameUidMatchKind.NameOnly)
             {
                 if (!requireConfirm)
                     throw new NameOnlyGameMatchException(existGame.Uuid, existGame.Name.Value ?? string.Empty);
@@ -190,7 +196,12 @@ public partial class GalgameCollectionService
     private async Task<Galgame> DealWithExistGameAsync(GalgameSourceType type, string path, Galgame existGame,
         Galgame? meta)
     {
-        existGame.MergeTime(meta);
+        // 修复后台扫描线程直接修改 ObservableProperty 导致 WinUI 跨线程 COMException (0x8001010E) 的严重缺陷
+        await UiThreadInvokeHelper.InvokeAsync(() =>
+        {
+            existGame.MergeTime(meta);
+            MergeMissingIds(existGame, meta);
+        });
         switch (type)
         {
             case GalgameSourceType.Virtual:
@@ -215,6 +226,27 @@ public partial class GalgameCollectionService
                 throw new PvnException(string.Empty);
         }
         return existGame;
+    }
+
+    /// <summary>
+    /// 合并认回同一游戏时，将新搜刮/侧车中补全的外部 ID 填回已有游戏空槽位，减少下次跨源重复识别。
+    /// </summary>
+    private static void MergeMissingIds(Galgame target, Galgame? source)
+    {
+        if (source is null) return;
+        _ = target.Uid;
+        _ = source.Uid;
+        var updated = false;
+        foreach (RssType rss in RssTypeHelper.UsablePhrasers)
+        {
+            var idx = (int)rss;
+            if (string.IsNullOrEmpty(target.Ids[idx]) && !string.IsNullOrEmpty(source.Ids[idx]))
+            {
+                target.Ids[idx] = source.Ids[idx];
+                updated = true;
+            }
+        }
+        if (updated) target.UpdateMixedId();
     }
 
     /// 获取某个游戏的源，若不存在则添加

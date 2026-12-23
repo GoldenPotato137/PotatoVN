@@ -42,6 +42,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
                 YmgalId = Ids[(int)RssType.Ymgal],
                 PvnId = Ids[(int)RssType.PotatoVn],
                 SteamAppId = Ids[(int)RssType.Steam],
+                HikarinagiId = Ids[(int)RssType.Hikarinagi],
             };
         }
     }

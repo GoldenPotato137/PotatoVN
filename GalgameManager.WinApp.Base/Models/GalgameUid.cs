@@ -18,6 +18,7 @@ public class GalgameUid
     public string Name { get; init; } = string.Empty;
     public string? CnName { get; init; }
     public string? SteamAppId { get; init; }
+    public string? HikarinagiId { get; init; }
     
     /// <summary>
     /// 与另一个UID的相似度，越多字段相同，相似度越高
@@ -33,6 +34,7 @@ public class GalgameUid
         result += !VndbId.IsNullOrEmpty() && VndbId == rhs.VndbId ? 1 : 0;
         result += !YmgalId.IsNullOrEmpty() && YmgalId == rhs.YmgalId ? 1 : 0;
         result += !SteamAppId.IsNullOrEmpty() && SteamAppId == rhs.SteamAppId ? 1 : 0;
+        result += !HikarinagiId.IsNullOrEmpty() && HikarinagiId == rhs.HikarinagiId ? 1 : 0;
         result += !CnName.IsNullOrEmpty() && CnName == rhs.CnName ? 1 : 0;
         result += Name == rhs.Name ? 1 : 0;
         return result;
@@ -82,8 +84,18 @@ public class GalgameUid
             containValue = true;
             if (SteamAppId != rhs.SteamAppId) return GalgameUidMatchKind.None;
         }
+        if (!HikarinagiId.IsNullOrEmpty() && !rhs.HikarinagiId.IsNullOrEmpty())
+        {
+            containValue = true;
+            if (HikarinagiId != rhs.HikarinagiId) return GalgameUidMatchKind.None;
+        }
         if (containValue) return GalgameUidMatchKind.ExternalId;
-        return Name == rhs.Name ? GalgameUidMatchKind.NameOnly : GalgameUidMatchKind.None;
+        if (Name == rhs.Name) return GalgameUidMatchKind.NameOnly;
+        // 标准化名称匹配（忽略大小写、全半角与多余空格），减少纯空白/符号差异导致的重复识别
+        var n1 = GalgameManager.Contracts.Phrase.IGalInfoPhraser.Normalize(Name);
+        var n2 = GalgameManager.Contracts.Phrase.IGalInfoPhraser.Normalize(rhs.Name);
+        if (!string.IsNullOrEmpty(n1) && n1 == n2) return GalgameUidMatchKind.NameOnly;
+        return GalgameUidMatchKind.None;
     }
     
     public override string ToString()
@@ -96,6 +108,7 @@ public class GalgameUid
         if (!string.IsNullOrWhiteSpace(YmgalId)) parts.Add($"YmgalId: {YmgalId}");
         if (!string.IsNullOrWhiteSpace(PvnId)) parts.Add($"PvnId: {PvnId}");
         if (!string.IsNullOrWhiteSpace(SteamAppId)) parts.Add($"SteamAppId: {SteamAppId}");
+        if (!string.IsNullOrWhiteSpace(HikarinagiId)) parts.Add($"HikarinagiId: {HikarinagiId}");
 
         return $"GalgameUid [{string.Join(", ", parts)}]";
     }

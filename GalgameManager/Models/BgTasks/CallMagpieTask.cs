@@ -49,6 +49,9 @@ public class CallMagpieTask : BgTaskBase
         {
             try
             {
+                // 每次重试刷新进程句柄缓存，解决窗口从启动画面切换为主窗口后句柄失效的问题
+                _process.Refresh();
+                if (_process.HasExited) return;
                 ChangeProgress(0, 1, "CallMagpieTask_Trying".GetLocalized(retry));
                 MagpieHelper.ExecuteMagpie(_process);
                 HashFinished = true;
@@ -56,6 +59,11 @@ public class CallMagpieTask : BgTaskBase
             catch (MagpieHelper.MagpieNoMainWinException)
             {
                 // 主窗口还没出现，等待一会儿
+                await Task.Delay(1000);
+            }
+            catch (PvnException) when (retry < MaxRetryCount - 1)
+            {
+                // 窗口聚焦受前台锁短暂拒绝时允许重试，避免 0 重试直接失败
                 await Task.Delay(1000);
             }
         }
@@ -68,12 +76,12 @@ public class CallMagpieTask : BgTaskBase
 public static class MagpieHelper
 {
     // 用于将窗口置于前台的 API
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool SetForegroundWindow(IntPtr hWnd);
 
     // 用于显示窗口 (如果窗口被最小化或隐藏)
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     private const int SW_RESTORE = 9; // 用于恢复窗口
@@ -81,7 +89,7 @@ public static class MagpieHelper
     [DllImport("kernel32.dll")]
     static extern uint GetCurrentThreadId();
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
     [DllImport("user32.dll")]
@@ -89,26 +97,32 @@ public static class MagpieHelper
 
     public static bool FocusProcessWindow(Process process)
     {
-        if (process.MainWindowHandle == IntPtr.Zero) throw new PvnException("Main window handle is null");
+        process.Refresh();
+        if (process.MainWindowHandle == IntPtr.Zero) throw new MagpieNoMainWinException("Main window handle is null");
 
         var hWnd = process.MainWindowHandle;
 
-        // 有时候，仅仅 SetForegroundWindow 可能不够，特别是当调用进程不是前台进程时。
-        // 一种更可靠的方法是临时将当前线程的输入处理附加到目标窗口的线程。
+        // 若目标窗口已在前台，直接成功返回，无需强抢前台锁
+        if (GetForegroundWindow() == hWnd)
+            return true;
+
         var currentThreadId = GetCurrentThreadId();
         var foregroundThreadId = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
 
-        if (currentThreadId != foregroundThreadId) AttachThreadInput(currentThreadId, foregroundThreadId, true);
+        var attached = false;
+        if (currentThreadId != foregroundThreadId && foregroundThreadId != 0)
+            attached = AttachThreadInput(currentThreadId, foregroundThreadId, true);
 
         // 显示窗口 (如果它被最小化了)
         ShowWindow(hWnd, SW_RESTORE);
 
-        // 将窗口置于前台
+        // 将窗口置于前台，并在分离线程前立刻保存 Win32 错误码避免被覆盖为 0
         var success = SetForegroundWindow(hWnd);
-        if (currentThreadId != foregroundThreadId)
+        var lastError = success ? 0 : Marshal.GetLastWin32Error();
+        if (attached)
             AttachThreadInput(currentThreadId, foregroundThreadId, false); // 分离线程输入
         if (!success)
-            throw new PvnException("WindowHelper_FocusProcessWindow_Failed".GetLocalized(Marshal.GetLastWin32Error()));
+            throw new PvnException("WindowHelper_FocusProcessWindow_Failed".GetLocalized(lastError));
         Thread.Sleep(200); // 等待一会确保焦点命令执行完成
         return success;
     }
