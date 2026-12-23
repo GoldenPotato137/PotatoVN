@@ -149,48 +149,32 @@ public class MixedPhraser : IGalInfoPhraser, IGalCharacterPhraser, IGalStaffPars
         // 对比所有的phraser的游戏名（含原名/中文译名等候选标题及本地映射表ID）
         // 如果有一个phraser的游戏名和当前的游戏名不一样，就认为是不同的游戏，重新获取
 
-        // 创建一个与metas长度相同的bool数组，初始值为false
-        List<bool> isSameGame = new List<bool>(new bool[metas.Count]);
-        MapModel? mapped = metas.Count > 1 ? await PhraseHelper.TryGetMapAsync(result) : null;
+        // 构建源之间“同一游戏”的邻接关系，找出最大共识群并剔除离群搜错源
+        List<KeyValuePair<RssType, Galgame>> metaList = metas.ToList();
+        var n = metaList.Count;
+        bool[,] sameMatrix = new bool[n, n];
+        MapModel? mapped = n > 1 ? await PhraseHelper.TryGetMapAsync(result) : null;
 
-        for (int i = 0; i < metas.Count; i++)
+        for (var i = 0; i < n; i++)
         {
-            for (int j = i + 1; j < metas.Count; j++)
+            sameMatrix[i, i] = true;
+            for (var j = i + 1; j < n; j++)
             {
-                if (AreSameGame(metas.ElementAt(i), metas.ElementAt(j), mapped))
+                if (AreSameGame(metaList[i], metaList[j], mapped))
                 {
-                    // 两个源命中同一映射条目，或任一候选标题对（原名/译名）编辑距离不超过30%，则视为同一游戏
-                    isSameGame[i] = true;
-                    isSameGame[j] = true;
+                    sameMatrix[i, j] = true;
+                    sameMatrix[j, i] = true;
                 }
             }
         }
 
-        // 如果所有的游戏名都不一样, 仅保留第一条记录
-        // 否则删除游戏名不一样的记录
-        if (isSameGame.All(x => x == false))
+        var queryName = galgame.Name.Value ?? string.Empty;
+        HashSet<RssType> keepTypes = SelectConsistentSources(metaList, sameMatrix, queryName, galgame.Ids);
+        foreach (RssType rssType in metas.Keys.ToList())
         {
-
-            while (metas.Count > 1)
-            {
-                var removedRssType = metas.ElementAt(metas.Count - 1).Key;
-                // 删除最后一个元素
-                metas.Remove(removedRssType);
-                result.Ids[(int)removedRssType] = null;
-            }
-        }
-        else if (isSameGame.Any(x => x == true))
-        {
-            // 无事发生
-        }
-        else
-        {
-            foreach (var rssType in metas.Keys.ToList())
-            {
-                if (!isSameGame[(int)rssType])
-                    metas.Remove(rssType);
-                result.Ids[(int)rssType] = null;
-            }
+            if (keepTypes.Contains(rssType)) continue;
+            metas.Remove(rssType);
+            result.Ids[(int)rssType] = null;
         }
 
         // 合并信息
@@ -332,6 +316,82 @@ public class MixedPhraser : IGalInfoPhraser, IGalCharacterPhraser, IGalStaffPars
                 }
                 return tmp.Trim();
             }
+        }
+    }
+
+    /// <summary>
+    /// 基于各数据源之间“是否同一游戏”的邻接矩阵，选出最大共识连通分量并剔除离群错误源；
+    /// 若无任意两源互认，则优先保留用户显式指定 ID 的源，否则选择与查询名最匹配的单个源。
+    /// </summary>
+    public static HashSet<RssType> SelectConsistentSources(
+        IReadOnlyList<KeyValuePair<RssType, Galgame>> metaList,
+        bool[,] sameMatrix,
+        string queryName,
+        string?[]? explicitIds)
+    {
+        var n = metaList.Count;
+        if (n <= 1) return metaList.Select(m => m.Key).ToHashSet();
+
+        // 计算所有连通分量（共识群）
+        var visited = new bool[n];
+        List<List<int>> components = [];
+        for (var i = 0; i < n; i++)
+        {
+            if (visited[i]) continue;
+            List<int> comp = [];
+            Queue<int> q = new();
+            q.Enqueue(i);
+            visited[i] = true;
+            while (q.Count > 0)
+            {
+                var cur = q.Dequeue();
+                comp.Add(cur);
+                for (var nxt = 0; nxt < n; nxt++)
+                {
+                    if (!visited[nxt] && sameMatrix[cur, nxt])
+                    {
+                        visited[nxt] = true;
+                        q.Enqueue(nxt);
+                    }
+                }
+            }
+            components.Add(comp);
+        }
+
+        // 若存在显式指定的外部 ID，且某共识群覆盖了显式 ID，则优先保留该群
+        HashSet<RssType> explicitTypes = [];
+        if (explicitIds is not null)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                var rss = metaList[i].Key;
+                if ((int)rss < explicitIds.Length &&
+                    !string.IsNullOrWhiteSpace(explicitIds[(int)rss]) &&
+                    explicitIds[(int)rss] != "-1")
+                {
+                    explicitTypes.Add(rss);
+                }
+            }
+        }
+
+        List<int> bestComp = components
+            .OrderByDescending(c => c.Count(idx => explicitTypes.Contains(metaList[idx].Key)))
+            .ThenByDescending(c => c.Count)
+            .ThenByDescending(c => c.Max(idx => CalcQuerySimilarity(queryName, metaList[idx].Value)))
+            .First();
+
+        return bestComp.Select(idx => metaList[idx].Key).ToHashSet();
+
+        static double CalcQuerySimilarity(string q, Galgame game)
+        {
+            if (string.IsNullOrWhiteSpace(q)) return 0;
+            double best = 0;
+            foreach (var candidate in new[] { game.Name.Value, game.CnName, game.ChineseName.Value, game.OriginalName.Value })
+            {
+                if (string.IsNullOrWhiteSpace(candidate) || candidate == Galgame.DefaultString) continue;
+                best = Math.Max(best, IGalInfoPhraser.Similarity(q, candidate));
+            }
+            return best;
         }
     }
 
