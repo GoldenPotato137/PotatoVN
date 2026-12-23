@@ -59,7 +59,9 @@ public class LocalSettingsService : ILocalSettingsService
         async void OnAppClosing()
         {
             IsDatabaseUsable = false;
+            try { Database.Checkpoint(); } catch { /* 忽略退出期非致命 Checkpoint 异常 */ }
             Database.Dispose();
+            try { _settingDatabase?.Checkpoint(); } catch { /* ignore */ }
             _settingDatabase?.Dispose();
             await _fileService.WaitForWriteFinishAsync();
         }
@@ -162,7 +164,20 @@ public class LocalSettingsService : ILocalSettingsService
             serialize: v => v.ToString(),
             deserialize: b => Version.Parse(b.AsString)
         );
-        Database = new(Path.Combine(LocalFolder.FullName, DatabaseFileName));
+        var dbPath = Path.Combine(LocalFolder.FullName, DatabaseFileName);
+        Database = new(dbPath);
+        // 若 WAL 日志文件膨胀超过 2 MB，启动时主动 Checkpoint 回收空间，根治 pvn_data-log.db 长期堆积
+        try
+        {
+            var logPath = Path.Combine(LocalFolder.FullName,
+                $"{Path.GetFileNameWithoutExtension(DatabaseFileName)}-log{Path.GetExtension(DatabaseFileName)}");
+            if (File.Exists(logPath) && new FileInfo(logPath).Length > 2L * 1024 * 1024)
+                Database.Checkpoint();
+        }
+        catch
+        {
+            // ignore
+        }
         IsDatabaseUsable = true;
     }
 
