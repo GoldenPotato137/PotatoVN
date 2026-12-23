@@ -390,8 +390,8 @@ public partial class GalgameSourceViewModel : ObservableObject, INavigationAware
             _ = _bgTaskService.AddBgTask(getGalgameInfoFromRss);
             return;
         }
-        //else，下载整个库（或包括子库）
-        List<GalgameSourceBase> sources = scanSubfolders ? [Item] : Item.GetSubSourcesRecursive();
+        // 修复三元条件写反的缺陷：勾选包含子库时应扫描全部递归子库，否则仅扫描当前库
+        List<GalgameSourceBase> sources = scanSubfolders ? Item.GetSubSourcesRecursive() : [Item];
         foreach (GalgameSourceBase source in sources)
         {
             var getGalgameInfoFromRss = new GetGalgameInfoFromRssTask(source, selectedParseTypes);
