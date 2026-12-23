@@ -66,9 +66,26 @@ public class ExportTask (string targetPath) : BgTaskBase
 
             await _fileService.WaitForWriteFinishAsync();
 
-            // 压缩
+            // 导出前先主动 Checkpoint 主库，确保最新游玩时长与元数据已落盘
+            try { _settingService.Database.Checkpoint(); } catch { /* ignore */ }
+
+            // 先在本地 Temp 目录完成压缩，再原子复制到目标路径，避免云盘同步半成品损坏压缩包
             ChangeProgress(0, 1, "ExportTask_Compressing".GetLocalized());
-            ZipFile.CreateFromDirectory(tmp.Path, OutputFilePath, CompressionLevel.Optimal, false);
+            var stagingZipPath = Path.Combine(Path.GetDirectoryName(tmp.Path)!, $"{_fileName}.staging");
+            try
+            {
+                if (File.Exists(stagingZipPath)) File.Delete(stagingZipPath);
+                ZipFile.CreateFromDirectory(tmp.Path, stagingZipPath, CompressionLevel.Optimal, false);
+                Directory.CreateDirectory(TargetPath);
+                File.Copy(stagingZipPath, OutputFilePath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(stagingZipPath))
+                {
+                    try { File.Delete(stagingZipPath); } catch { /* ignore */ }
+                }
+            }
             await _settingService.SaveSettingAsync(KeyValues.LastExportTime, DateTime.Now);
         }
         finally
