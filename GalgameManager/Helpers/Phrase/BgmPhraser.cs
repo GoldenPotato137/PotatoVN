@@ -109,19 +109,28 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             if (games==null || games.Count == 0) return null;
             
             double maxSimilarity = 0;
-            var target = 0;
-            foreach (JToken game in games)
-                if (IGalInfoPhraser.Similarity(name, game["name_cn"]!.ToObject<string>()!) > maxSimilarity ||
-                    IGalInfoPhraser.Similarity(name, game["name"]!.ToObject<string>()!) > maxSimilarity)
+            var target = -1;
+            var targetAcceptable = false;
+            for (var idx = 0; idx < games.Count; idx++)
+            {
+                JToken game = games[idx];
+                var nameCn = game["name_cn"]?.ToObject<string>() ?? string.Empty;
+                var nameOrig = game["name"]?.ToObject<string>() ?? string.Empty;
+                var sim = Math.Max(
+                    string.IsNullOrEmpty(nameCn) ? 0 : IGalInfoPhraser.Similarity(name, nameCn),
+                    string.IsNullOrEmpty(nameOrig) ? 0 : IGalInfoPhraser.Similarity(name, nameOrig));
+                var acceptable = PhraseHelper.IsTitleMatchAcceptable(name, nameCn) ||
+                                 PhraseHelper.IsTitleMatchAcceptable(name, nameOrig);
+                if ((acceptable && !targetAcceptable) || (acceptable == targetAcceptable && sim > maxSimilarity))
                 {
-                    maxSimilarity = Math.Max
-                    (
-                        IGalInfoPhraser.Similarity(name, game["name_cn"]!.ToObject<string>()!),
-                        IGalInfoPhraser.Similarity(name, game["name"]!.ToObject<string>()!)
-                    );
-                    target = games.IndexOf(game);
+                    maxSimilarity = sim;
+                    target = idx;
+                    targetAcceptable = acceptable;
                 }
-                
+            }
+
+            // 设定双重相似度门槛，避免无相关结果时盲目返回第 0 项导致张冠李戴
+            if (target < 0 || !targetAcceptable) return null;
             return games[target]["id"]!.ToObject<int>();
         }
         catch (Exception)

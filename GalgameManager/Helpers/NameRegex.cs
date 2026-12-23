@@ -25,6 +25,9 @@ public static class NameRegex
                 if (removeBorder && result.Length >= 2)
                     result = result.Substring(1, result.Length - 2);
             }
+            // 未匹配到目标分组时回退原始字符串，避免返回空串导致搜刮器盲搜失败
+            if (string.IsNullOrWhiteSpace(result))
+                result = targetString;
         }
         catch (Exception)
         {

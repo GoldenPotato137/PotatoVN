@@ -136,24 +136,33 @@ public class YmgalPhraser: IGalInfoPhraser, IGalCharacterPhraser, IGalStaffParse
                     return null;
 
                 double maxSimilarity = 0;
-                var target = 0;
+                var target = -1;
+                var targetAcceptable = false;
                 if (searchResponse.Data?.Result == null)
                     return null;
 
-                foreach (var g in searchResponse.Data.Result)
+                for (var idx = 0; idx < searchResponse.Data.Result.Count; idx++)
                 {
+                    var g = searchResponse.Data.Result[idx];
                     if (g == null) continue;
 
                     var nameSimlarity = g.Name != null ? IGalInfoPhraser.Similarity(name, g.Name) : 0;
                     var cnNameSimilarity = g.ChineseName != null ? IGalInfoPhraser.Similarity(name, g.ChineseName) : 0;
+                    var best = Math.Max(nameSimlarity, cnNameSimilarity);
+                    var acceptable = PhraseHelper.IsTitleMatchAcceptable(name, g.Name) ||
+                                     PhraseHelper.IsTitleMatchAcceptable(name, g.ChineseName);
 
-                    if (nameSimlarity > maxSimilarity || cnNameSimilarity > maxSimilarity)
+                    if ((acceptable && !targetAcceptable) || (acceptable == targetAcceptable && best > maxSimilarity))
                     {
-                        maxSimilarity = Math.Max(nameSimlarity, cnNameSimilarity);
-                        target = searchResponse.Data.Result.IndexOf(g);
+                        maxSimilarity = best;
+                        target = idx;
+                        targetAcceptable = acceptable;
                     }
                 }
 
+                // 过滤低相似度噪声，防止无匹配时强行选中第 0 条无关游戏
+                if (target < 0 || !targetAcceptable)
+                    return null;
                 id = searchResponse.Data.Result.Count > target ? searchResponse.Data.Result[target]?.Id : null;
                 return id;
             }

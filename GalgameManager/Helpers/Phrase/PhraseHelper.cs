@@ -18,6 +18,27 @@ public static class PhraseHelper
     /// </summary>
     public const double MinSimilarity = 1d;
 
+    /// <summary>
+    /// 判断查询词与候选标题是否构成可靠匹配：
+    /// 结合标准化包含关系、Jaro 相似度与编辑距离重合度双重校验，避免短词虚高导致的误匹配。
+    /// </summary>
+    public static bool IsTitleMatchAcceptable(string? query, string? candidate, double minJaro = 0.62, double minEditScore = 0.35)
+    {
+        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(candidate)) return false;
+        var normQ = GalgameManager.Contracts.Phrase.IGalInfoPhraser.Normalize(query);
+        var normC = GalgameManager.Contracts.Phrase.IGalInfoPhraser.Normalize(candidate);
+        if (string.IsNullOrEmpty(normQ) || string.IsNullOrEmpty(normC)) return false;
+        if (normQ == normC) return true;
+        if (normQ.Length >= 3 && normC.Length >= 3 && (normC.Contains(normQ) || normQ.Contains(normC)))
+            return true;
+
+        var jaro = GalgameManager.Contracts.Phrase.IGalInfoPhraser.Similarity(query, candidate);
+        if (jaro < minJaro) return false;
+        var maxLen = Math.Max(normQ.Length, normC.Length);
+        var editScore = 1.0 - (normQ.Levenshtein(normC) / (double)maxLen);
+        return editScore >= minEditScore;
+    }
+
     private static VnDbMapper? _vnDbMapper;
     private static Task? _unloadDbTask;
     private static bool _isUsing;

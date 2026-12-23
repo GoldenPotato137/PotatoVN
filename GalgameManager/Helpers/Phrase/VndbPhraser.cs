@@ -151,8 +151,72 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             Fields = VndbFields,
             Filters = VndbFilters.Equal("search", name),
             Sort = SearchRankSort,
-            Results = 1
+            Results = 5
         };
+    }
+
+    /// <summary>
+    /// 从 VNDB 搜索候选列表中按多语种标题与别名挑选最贴合查询名的条目，避免盲取第 1 条导致张冠李戴。
+    /// </summary>
+    public static VndbVn? SelectBestVndbResult(string? queryName, IReadOnlyList<VndbVn> results)
+    {
+        if (results.Count == 0) return null;
+        if (string.IsNullOrWhiteSpace(queryName)) return results[0];
+
+        VndbVn? bestItem = null;
+        double bestSim = -1;
+        var bestAcceptable = false;
+
+        foreach (VndbVn item in results)
+        {
+            var sim = CalcVndbItemSimilarity(queryName, item, out var acceptable);
+            if ((acceptable && !bestAcceptable) ||
+                (acceptable == bestAcceptable && sim > bestSim))
+            {
+                bestSim = sim;
+                bestItem = item;
+                bestAcceptable = acceptable;
+            }
+        }
+
+        // 结合 Jaro 与编辑距离双重门槛，拒绝如 "Game" 误撞无关长标题的伪高分
+        if (bestItem is not null && bestAcceptable)
+            return bestItem;
+
+        // 兜底保护：若查询词包含中文而 VNDB 首位结果未录入任何中文标题，允许保留首位避免误杀未收中译的冷门日作
+        VndbVn first = results[0];
+        var queryHasCjk = queryName.Any(c => c is >= '\u4E00' and <= '\u9FFF');
+        var firstHasZhTitle = first.Titles?.Any(t => t.Lang is "zh-Hans" or "zh-Hant") == true;
+        if (queryHasCjk && !firstHasZhTitle && IGalInfoPhraser.Normalize(queryName).Length >= 3)
+            return first;
+
+        return null;
+
+        static double CalcVndbItemSimilarity(string q, VndbVn vn, out bool acceptable)
+        {
+            double max = 0;
+            acceptable = false;
+            List<string?> candidates = [vn.Title, vn.Alttitle];
+            if (vn.Titles is not null)
+            {
+                foreach (VndbTitle t in vn.Titles)
+                {
+                    candidates.Add(t.Title);
+                    candidates.Add(t.Latin);
+                }
+            }
+            if (vn.Aliases is not null) candidates.AddRange(vn.Aliases);
+
+            foreach (var cand in candidates)
+            {
+                if (string.IsNullOrWhiteSpace(cand)) continue;
+                var s = IGalInfoPhraser.Similarity(q, cand);
+                if (s > max) max = s;
+                if (!acceptable && PhraseHelper.IsTitleMatchAcceptable(q, cand))
+                    acceptable = true;
+            }
+            return max;
+        }
     }
 
     private Task<VndbResponse<VndbVn>?> SearchVnByNameAsync(string name)
@@ -178,9 +242,11 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             // with v
             var idString = releaseId is null ? galgame.Ids[(int)RssType.Vndb] : await GetVndbIdFromReleaseId(releaseId);
             VndbResponse<VndbVn>? vndbResponse;
+            var searchedByName = false;
             if (string.IsNullOrEmpty(idString))
             {
                 vndbResponse = await SearchVnByNameAsync(galgame.Name.Value!);
+                searchedByName = true;
             }
             else
             {
@@ -195,11 +261,16 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 if (vndbResponse.Results is null || vndbResponse.Results.Count == 0)
                 {
                     vndbResponse = await SearchVnByNameAsync(galgame.Name.Value!);
+                    searchedByName = true;
                 }
             }
 
             if (vndbResponse?.Results is null || vndbResponse.Results.Count == 0) return null;
-            VndbVn rssItem = vndbResponse.Results[0];
+            VndbVn? selectedItem = searchedByName
+                ? SelectBestVndbResult(galgame.Name.Value, vndbResponse.Results)
+                : vndbResponse.Results[0];
+            if (selectedItem is null) return null;
+            VndbVn rssItem = selectedItem;
             result.Name = GetJapaneseName(rssItem.Titles) ?? rssItem.Title ?? Galgame.DefaultString;
             result.Name.Value = GetTitle(release?.Languages, "ja") ?? result.Name.Value; //优先用released的标题
             result.CnName = GetChineseName(rssItem.Titles);
