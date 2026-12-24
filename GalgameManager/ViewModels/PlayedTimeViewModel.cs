@@ -5,11 +5,11 @@ using CommunityToolkit.Mvvm.Input;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
-using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using GalgameManager.Views.Dialog;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.ViewModels;
 
@@ -74,12 +74,11 @@ public partial class PlayedTimeViewModel : ObservableObject, INavigationAware
     [RelayCommand]
     private async Task Edit()
     {
-        await new EditPlayTimeDialog(Game).ShowAsync();
+        if (await new EditPlayTimeDialog(Game).ShowAsync() != ContentDialogResult.Primary)
+            return;
+        Game.UpdateLastPlayTime();
         await _galgameCollectionService.SaveGalgameAsync(Game);
         Update();
-        Game.LastPlayTime = Game.PlayedTime.Count > 0
-            ? Game.PlayedTime.Keys.Select(Utils.TryParseDateGuessCulture).Max()
-            : DateTime.MinValue;
         _pvnService.Upload(Game, PvnUploadProperties.PlayTime);
     }
 }
