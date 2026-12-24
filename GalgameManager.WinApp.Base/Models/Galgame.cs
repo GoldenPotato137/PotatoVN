@@ -632,10 +632,29 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
         PlayedTime = PlayedTime.OrderBy(pair => Utils.TryParseDateGuessCulture(pair.Key))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         TotalPlayTime = PlayedTime.Values.Sum();
-        LastPlayTime = PlayedTime.Count > 0
-            ? PlayedTime.Keys.Select(Utils.TryParseDateGuessCulture).Max()
-            : DateTime.MinValue;
+        UpdateLastPlayTimeCore(other.LastPlayTime);
         ReleaseDate.Value = other.ReleaseDate.Value > ReleaseDate.Value ? other.ReleaseDate.Value : ReleaseDate.Value;
+    }
+
+    /// <summary>
+    /// 根据 <see cref="PlayedTime"/> 重新计算 <see cref="LastPlayTime"/>。
+    /// 若当前 <see cref="LastPlayTime"/> 已落在最新游玩日期当天，则保留其时分秒不被日期键抹零。
+    /// </summary>
+    public void UpdateLastPlayTime() => UpdateLastPlayTimeCore(null);
+
+    private void UpdateLastPlayTimeCore(DateTime? candidateLastPlayTime)
+    {
+        if (PlayedTime.Count == 0)
+        {
+            LastPlayTime = DateTime.MinValue;
+            return;
+        }
+
+        DateTime maxDate = PlayedTime.Keys.Select(Utils.TryParseDateGuessCulture).Max();
+        DateTime result = LastPlayTime.Date == maxDate.Date ? LastPlayTime : maxDate;
+        if (candidateLastPlayTime is { } candidate && candidate.Date == maxDate.Date && candidate > result)
+            result = candidate;
+        LastPlayTime = result;
     }
 
     public string GetLogName() => $"Galgame_{(Name.Value ?? string.Empty).RemoveInvalidChars()}.txt";

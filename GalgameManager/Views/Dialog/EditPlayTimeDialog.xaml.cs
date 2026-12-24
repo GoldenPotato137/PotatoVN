@@ -10,10 +10,12 @@ public sealed partial class EditPlayTimeDialog : ContentDialog
 {
     private readonly ObservableCollection<DisplayPlayTime> _playTimes = new();
     private readonly Galgame _galgame;
+    private int _playCount;
 
     public EditPlayTimeDialog(Galgame galgame)
     {
         _galgame = galgame; // Store the galgame object
+        _playCount = galgame.PlayCount;
         InitializeComponent();
         RequestedTheme = App.MainWindow?.Content is Microsoft.UI.Xaml.FrameworkElement element ? element.RequestedTheme : RequestedTheme;
 
@@ -23,6 +25,7 @@ public sealed partial class EditPlayTimeDialog : ContentDialog
         SecondaryButtonText = "Cancel".GetLocalized();
 
         PlayCountNumberBox.Value = _galgame.PlayCount; // Initialize NumberBox
+        _playCount = _galgame.PlayCount;
 
         foreach (var (date, playedTime) in _galgame.PlayedTime)
         {
@@ -37,7 +40,7 @@ public sealed partial class EditPlayTimeDialog : ContentDialog
 
         PrimaryButtonClick += (_, _) =>
         {
-            // PlayCount is already updated by PlayCountNumberBox_OnValueChanged
+            _galgame.PlayCount = _playCount;
             _galgame.PlayedTime.Clear();
             var totalTime = 0;
             
@@ -58,11 +61,8 @@ public sealed partial class EditPlayTimeDialog : ContentDialog
 
     private void PlayCountNumberBox_OnValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_galgame != null)
-        {
-            // Ensure the value is not NaN, which can happen if the box is cleared. Default to 0.
-            _galgame.PlayCount = (int)(double.IsNaN(args.NewValue) ? 0 : args.NewValue);
-        }
+        // Ensure the value is not NaN, which can happen if the box is cleared. Default to 0.
+        _playCount = (int)(double.IsNaN(args.NewValue) ? 0 : args.NewValue);
     }
 
     private void DatePickerFlyout_OnDatePicked(DatePickerFlyout sender, DatePickedEventArgs args)
