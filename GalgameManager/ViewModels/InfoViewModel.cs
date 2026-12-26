@@ -32,7 +32,7 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
     public void OnNavigatedTo(object parameter)
     {
         BgTasks.Clear();
-        foreach (BgTaskBase task in _bgTaskService.GetBgTasks())
+        foreach (BgTaskBase task in _bgTaskService.GetVisibleBgTasks())
           {
             // 这样也许可以修复闪退的问题
             if (task != null)
@@ -61,6 +61,8 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
         _bgTaskService.BgTaskRemoved -= RemoveBgTask;
         BgTasks.CollectionChanged -= HandleCollectionChanged;
         Infos.CollectionChanged -= HandleCollectionChanged;
+        foreach (BgTaskViewModel viewModel in BgTasks)
+            viewModel.Dispose();
     }
 
     private void AddBgTask(BgTaskBase task)
@@ -71,7 +73,9 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
     private void RemoveBgTask(BgTaskBase task)
     {
         BgTaskViewModel? vm = BgTasks.FirstOrDefault(vm => vm.Task == task);
-        if (vm is not null) BgTasks.Remove(vm);
+        if (vm is null) return;
+        vm.Dispose();
+        BgTasks.Remove(vm);
     }
     
     private void UpdateVisibility()
@@ -88,7 +92,7 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
     }
 }
 
-public partial class BgTaskViewModel : ObservableObject
+public partial class BgTaskViewModel : ObservableObject, IDisposable
 {
     [ObservableProperty] private string _message = string.Empty;
     [ObservableProperty] private string _title = string.Empty;
@@ -105,6 +109,8 @@ public partial class BgTaskViewModel : ObservableObject
         Update(Task.CurrentProgress);
         UpdateCancelVisibility();
     }
+
+    public void Dispose() => Task.OnProgress -= Update;
 
     private void Update(Progress progress)
     {

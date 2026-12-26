@@ -4,8 +4,11 @@ namespace GalgameManager.Contracts.Services;
 
 public interface IBgTaskService
 {
-    public event Action<BgTaskBase> BgTaskAdded; 
-    public event Action<BgTaskBase> BgTaskRemoved; 
+    /// <summary>后台任务进入状态页列表。</summary>
+    public event Action<BgTaskBase> BgTaskAdded;
+
+    /// <summary>后台任务离开状态页列表。</summary>
+    public event Action<BgTaskBase> BgTaskRemoved;
     
     /// <summary>
     /// 保存所有后台任务的启动字符串
@@ -27,6 +30,11 @@ public interface IBgTaskService
     /// 获取所有后台任务
     /// </summary>
     public IEnumerable<BgTaskBase> GetBgTasks();
+
+    /// <summary>
+    /// 获取状态页和侧栏中显示的后台任务。
+    /// </summary>
+    public IEnumerable<BgTaskBase> GetVisibleBgTasks();
     
     /// <summary>
     /// 获取指定类型的后台任务，如果没有则返回null
