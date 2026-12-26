@@ -17,6 +17,7 @@ public class BgTaskService : IBgTaskService
     private const string FileName = "bgTasks.json";
 
     private readonly List<BgTaskBase> _bgTasks = new();
+    private readonly HashSet<BgTaskBase> _visibleBgTasks = [];
     private readonly object _bgTasksLock = new();
     private readonly Dictionary<Type,string> _bgTasksString = new();
     private readonly IInfoService _infoService;
@@ -120,6 +121,14 @@ public class BgTaskService : IBgTaskService
         }
     }
 
+    public IEnumerable<BgTaskBase> GetVisibleBgTasks()
+    {
+        lock (_bgTasksLock)
+        {
+            return _bgTasks.Where(_visibleBgTasks.Contains).ToArray();
+        }
+    }
+
     public T? GetBgTask<T>(string key) where T : BgTaskBase
     {
         BgTaskBase[] snapshot;
@@ -143,7 +152,9 @@ public class BgTaskService : IBgTaskService
             if (bgTask.ProgressOnTrayIcon)
                 bgTask.OnProgress += UpdateTrayIconLabel;
 
-            UiThreadInvokeHelper.Invoke(() => BgTaskAdded?.Invoke(bgTask));
+            if (bgTask is KeyMappingTask mappingTask)
+                mappingTask.StatusVisibilityChanged += OnMappingStatusVisibilityChanged;
+            UpdateStatusVisibility(bgTask);
 
             Task runTask = bgTask.Run();
 
@@ -153,7 +164,7 @@ public class BgTaskService : IBgTaskService
         {
             _infoService.Event(EventType.BgTaskFailEvent, InfoBarSeverity.Warning,
                 "BgTaskService_TaskFailed".GetLocalized(bgTask.Title), e);
-            TryRemoveBgTask(bgTask);
+            RemoveBgTask(bgTask);
             return Task.CompletedTask;
         }
     }
@@ -192,11 +203,7 @@ public class BgTaskService : IBgTaskService
         }
         finally
         {
-            var removed = TryRemoveBgTask(bgTask);
-            if (removed)
-            {
-                UiThreadInvokeHelper.Invoke(() => BgTaskRemoved?.Invoke(bgTask));
-            }
+            RemoveBgTask(bgTask);
 
             if (bgTask.ProgressOnTrayIcon)
             {
@@ -206,12 +213,35 @@ public class BgTaskService : IBgTaskService
         }
     }
 
-    private bool TryRemoveBgTask(BgTaskBase bgTask)
+    private void RemoveBgTask(BgTaskBase bgTask)
     {
+        if (bgTask is KeyMappingTask mappingTask)
+            mappingTask.StatusVisibilityChanged -= OnMappingStatusVisibilityChanged;
         lock (_bgTasksLock)
         {
-            return _bgTasks.Remove(bgTask);
+            _bgTasks.Remove(bgTask);
         }
+        UpdateStatusVisibility(bgTask);
+    }
+
+    private void OnMappingStatusVisibilityChanged(KeyMappingTask task) => UpdateStatusVisibility(task);
+
+    private void UpdateStatusVisibility(BgTaskBase task)
+    {
+        UiThreadInvokeHelper.Invoke(() =>
+        {
+            bool visible;
+            bool changed;
+            lock (_bgTasksLock)
+            {
+                visible = _bgTasks.Contains(task) && (task is not KeyMappingTask mapping || mapping.IsVisibleInStatus);
+                changed = visible ? _visibleBgTasks.Add(task) : _visibleBgTasks.Remove(task);
+            }
+            if (!changed) return;
+
+            if (visible) BgTaskAdded?.Invoke(task);
+            else BgTaskRemoved?.Invoke(task);
+        });
     }
 
     private void UpdateTrayIconLabel(Progress _)

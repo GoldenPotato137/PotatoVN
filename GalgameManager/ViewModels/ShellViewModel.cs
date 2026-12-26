@@ -111,7 +111,7 @@ public partial class ShellViewModel : ObservableObject
 
     private void UpdateInfoPageBadge()
     {
-        InfoPageBadgeCount = _bgTaskService.GetBgTasks().Count() + _unreadInfos;
+        InfoPageBadgeCount = _bgTaskService.GetVisibleBgTasks().Count() + _unreadInfos;
         InfoPageBadgeVisibility = InfoPageBadgeCount > 0;
     }
 

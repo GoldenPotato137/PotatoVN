@@ -18,6 +18,10 @@ public class KeyMappingTask : BgTaskBase
     public override bool ProgressOnTrayIcon => false;
     public List<KeyMapping> KeyMappings { get; set; } = new();
 
+    internal event Action<KeyMappingTask>? StatusVisibilityChanged;
+    internal bool IsVisibleInStatus => _isVisibleInStatus;
+    private volatile bool _isVisibleInStatus;
+
     private Process? _process;
     private string[] _directoryPrefixes = [];
     private readonly HashSet<int> _trackedProcessIds = [];
@@ -198,7 +202,6 @@ public class KeyMappingTask : BgTaskBase
                     message.GameMappingOptInEnabled,
                     reportGameMappingsApplied: true));
         });
-        ChangeProgress(0, 1, "KeyMappingTask_ProgressMsg".GetLocalized(Galgame.Name.Value!));
         try
         {
             _ = await ReloadMappingsSafelyAsync("game launched");
@@ -220,7 +223,7 @@ public class KeyMappingTask : BgTaskBase
             {
                 _reloadSemaphore.Release();
             }
-            ChangeProgress(1, 1, "KeyMappingTask_Done".GetLocalized());
+            CompleteMappingStatus();
         }
     }
 
@@ -272,6 +275,7 @@ public class KeyMappingTask : BgTaskBase
             KeyMappingRuntimeSnapshot nextSnapshot = KeyMappingRuntimeSnapshot.Create(effectiveMappings);
 
             await ApplySnapshotAsync(nextSnapshot);
+            UpdateMappingStatus(!nextSnapshot.IsEmpty);
             App.GetService<IInfoService>().Log(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational,
                 $"Key mappings reloaded: gameUuid={Galgame.Uuid:D}, rules={nextSnapshot.LookupMap.Count}, " +
                 $"gameOptIn={_runtimeGameMappingOptInEnabled}, globalEnabled={globalEnabled}, " +
@@ -290,6 +294,20 @@ public class KeyMappingTask : BgTaskBase
         {
             _reloadSemaphore.Release();
         }
+    }
+
+    protected void UpdateMappingStatus(bool active)
+    {
+        if (_isVisibleInStatus == active) return;
+        if (active)
+            ChangeProgress(0, 1, "KeyMappingTask_ProgressMsg".GetLocalized(Galgame?.Name.Value ?? string.Empty));
+        _isVisibleInStatus = active;
+        StatusVisibilityChanged?.Invoke(this);
+    }
+
+    protected void CompleteMappingStatus()
+    {
+        ChangeProgress(1, 1, "KeyMappingTask_Done".GetLocalized(), notifyWhenSuccess: IsVisibleInStatus);
     }
 
     private static string DescribeSnapshot(KeyMappingRuntimeSnapshot snapshot)

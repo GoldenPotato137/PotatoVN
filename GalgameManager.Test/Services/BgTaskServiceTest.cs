@@ -509,6 +509,67 @@ public class BgTaskServiceTest : ServiceTestBase
         public override bool OnSearch(string key) => key == SearchKey;
     }
 
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task KeyMappingTask_StatusTracksActiveMappings(bool enableWhileRunning, bool activeAtExit)
+    {
+        BgTaskService service = CreateService();
+        TestKeyMappingStatusTask task = new();
+        List<string> events = [];
+        service.BgTaskAdded += _ => events.Add("added");
+        service.BgTaskRemoved += _ => events.Add("removed");
+        Task completion = service.AddBgTask(task);
+
+        try
+        {
+            Assert.That(service.GetBgTasks(), Does.Contain(task));
+            Assert.That(service.GetVisibleBgTasks(), Is.Empty);
+            Assert.That(events, Is.Empty);
+
+            if (enableWhileRunning)
+            {
+                task.ApplyStatus(true);
+                task.ApplyStatus(true);
+                Assert.That(service.GetVisibleBgTasks(), Is.EqualTo(new[] { task }));
+                Assert.That(events, Is.EqualTo(new[] { "added" }));
+            }
+
+            if (!activeAtExit)
+            {
+                task.ApplyStatus(false);
+                Assert.That(service.GetVisibleBgTasks(), Is.Empty);
+            }
+        }
+        finally
+        {
+            task.Finish();
+            await completion;
+        }
+
+        Assert.That(events, Is.EqualTo(enableWhileRunning ? new[] { "added", "removed" } : Array.Empty<string>()));
+        Assert.That(service.GetBgTasks(), Is.Empty);
+        Assert.That(service.GetVisibleBgTasks(), Is.Empty);
+        InfoService.Verify(x => x.Event(EventType.BgTaskSuccessEvent, It.IsAny<InfoBarSeverity>(),
+            It.IsAny<string>(), It.IsAny<Exception?>(), It.IsAny<string?>(), It.IsAny<Action?>(),
+            It.IsAny<string?>()), activeAtExit ? Times.Once() : Times.Never());
+    }
+
+    private sealed class TestKeyMappingStatusTask : KeyMappingTask
+    {
+        private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ApplyStatus(bool active) => UpdateMappingStatus(active);
+
+        public void Finish() => _finish.SetResult();
+
+        protected override async Task RunInternal()
+        {
+            await _finish.Task;
+            CompleteMappingStatus();
+        }
+    }
+
     public class OtherTestBgTask : BgTaskBase
     {
         public override string Title => "OtherTestBgTask";
